@@ -41,7 +41,8 @@ if (!(window.google && google.script && google.script.run)) (function () {
   .card { background:#fff; border:1px solid var(--borda); border-radius:8px; padding:14px 16px; margin-bottom:14px; }
   .card h2 { font-size:15px; margin:0 0 10px; color:var(--azul); }
   .card h3 { font-size:13px; margin:12px 0 6px; }
-  .duas { grid-template-columns: 1fr 1fr; } @media (max-width: 900px) { .duas { grid-template-columns: 1fr; } }
+  .grid > * { min-width:0; }
+  .duas { grid-template-columns: minmax(0,1fr) minmax(0,1fr); } @media (max-width: 900px) { .duas { grid-template-columns: minmax(0,1fr); } }
   table { border-collapse:collapse; width:100%; font-size:13px; }
   th { text-align:left; background:var(--azul2); color:var(--azul); font-weight:600; padding:7px 8px; position:sticky; top:0; }
   td { padding:6px 8px; border-bottom:1px solid #eef0f3; vertical-align:top; }
@@ -187,6 +188,7 @@ if (!(window.google && google.script && google.script.run)) (function () {
   .det:hover td { background:#eef4fb !important; }
   .btn { border-radius:6px; padding:7px 14px; }
   .tag { border-radius:6px; }
+  .quebra .tag { white-space:normal; }
   @media (max-width: 700px) {
     aside#lat { position:fixed; left:-250px; top:0; height:100vh; width:236px !important; }
     body.menu aside#lat { left:0; } body.menu #veu { display:block; }
@@ -1117,7 +1119,7 @@ function telaApont() {
       linhas.map(([k,o]) => '<tr><td><b>'+esc(k)+'</b></td><td class="n">'+fh(o.ap,1)+'</td><td class="n">'+fh(o.pend,1)+'</td><td class="n">'+fh(o.rec,1)+'</td><td>'+
         Object.entries(o.func).map(([n,v]) => esc(n)+': '+fh(v,1)+' h').join(' · ')+'</td></tr>').join('') + '</table>';
     const pendT = linhas.reduce((s,[,o]) => s + o.pend, 0);
-    if (pendT) h += '<div style="margin-top:8px">'+tag('warn', 'Há ' + fh(pendT,1) + ' h pendentes de aprovação: aprove antes de enviar a Custos.')+'</div>';
+    if (pendT) h += '<div style="margin-top:8px" class="quebra">'+tag('warn', 'Há ' + fh(pendT,1) + ' h pendentes de aprovação: aprove antes de enviar a Custos.')+'</div>';
     h += '<div class="filtros" style="margin-top:12px"><button class="btn sec" onclick="copiaCustos()">Copiar tabela (colar no e-mail ou Excel)</button></div><textarea class="copia" id="txCustos" style="display:none" readonly></textarea>';
   }
   return h + '<div class="muted">Somente horas aprovadas entram no envio. INDIRETA = horas não apropriadas a projeto (absorvidas pelo setor).</div></div>';
