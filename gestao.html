@@ -1,0 +1,1151 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Gestão – Controle de Horas</title>
+<script>
+/* Ponte: imita google.script.run chamando o Apps Script por fetch (versão fora do Google) */
+if (!(window.google && google.script && google.script.run)) (function () {
+  var API = 'https://script.google.com/macros/s/AKfycbyWj4RLParO0iayfluAOrPpl5KsR4rnYJE72jSD3xqt_qgppjnPYkKYHeAD1He8b81Q/exec';
+  function mk(ok, fail) {
+    return new Proxy({}, { get: function (_, k) {
+      if (k === 'withSuccessHandler') return function (f) { return mk(f, fail); };
+      if (k === 'withFailureHandler') return function (f) { return mk(ok, f); };
+      return function () {
+        var args = Array.prototype.slice.call(arguments);
+        fetch(API, { method: 'POST', body: JSON.stringify({ fn: k, args: args }) })
+          .then(function (r) { return r.json(); })
+          .then(function (j) { if (j.ok) { if (ok) ok(j.r); } else if (fail) fail(new Error(j.e)); })
+          .catch(function (e) { if (fail) fail(new Error('Sem conexão com o servidor. Verifique a internet e tente de novo.')); });
+      };
+    } });
+  }
+  window.google = { script: { run: mk(null, null) } };
+})();
+</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --azul:#1f4e79; --azul2:#e8f0f8; --ok:#2e7d32; --warn:#e67700; --late:#c62828; --block:#6b4fa3;
+          --cinza:#6b7280; --borda:#d9dee5; --fundo:#f4f6f9; --txt:#1f2933; --on:#4a86c5; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: Segoe UI, Roboto, Arial, sans-serif; background:var(--fundo); color:var(--txt); font-size:14px; }
+  .logo { display:inline-block; width:160px; height:60px; background:url(data:image/png;base64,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) no-repeat center/contain; }
+  #login .logo { display:block; width:180px; height:72px; margin:0 auto 14px; }
+  .grid { display:grid; gap:12px; }
+  .kpis { grid-template-columns: repeat(auto-fit, minmax(160px,1fr)); margin-bottom:14px; }
+  .kpi { background:#fff; border:1px solid var(--borda); border-radius:8px; padding:12px 14px; }
+  .kpi .v { font-size:26px; font-weight:600; margin-top:4px; }
+  .kpi .l { font-size:12px; color:var(--cinza); }
+  .kpi .s { font-size:12px; color:var(--cinza); margin-top:2px; }
+  .kpi.late .v { color:var(--late); } .kpi.warn .v { color:var(--warn); } .kpi.ok .v { color:var(--ok); }
+  .card { background:#fff; border:1px solid var(--borda); border-radius:8px; padding:14px 16px; margin-bottom:14px; }
+  .card h2 { font-size:15px; margin:0 0 10px; color:var(--azul); }
+  .card h3 { font-size:13px; margin:12px 0 6px; }
+  .duas { grid-template-columns: 1fr 1fr; } @media (max-width: 900px) { .duas { grid-template-columns: 1fr; } }
+  table { border-collapse:collapse; width:100%; font-size:13px; }
+  th { text-align:left; background:var(--azul2); color:var(--azul); font-weight:600; padding:7px 8px; position:sticky; top:0; }
+  td { padding:6px 8px; border-bottom:1px solid #eef0f3; vertical-align:top; }
+  td.n, th.n { text-align:right; white-space:nowrap; }
+  .tw { overflow:auto; max-height:65vh; }
+  .tag { display:inline-block; padding:2px 8px; border-radius:10px; font-size:12px; font-weight:600; white-space:nowrap; }
+  .t-ok { background:#e3f1e4; color:var(--ok); } .t-on { background:#e8f0f8; color:var(--azul); }
+  .t-warn { background:#fff0dc; color:var(--warn); } .t-late { background:#fde4e4; color:var(--late); }
+  .t-block { background:#eee8f7; color:var(--block); } .t-canc { background:#eee; color:var(--cinza); }
+  .bar { height:10px; background:#eceff3; border-radius:5px; overflow:hidden; display:flex; min-width:80px; }
+  .bar span { display:block; height:100%; }
+  .b-prod { background:var(--azul); } .b-retr { background:var(--late); } .b-ind { background:#9aa5b1; } .b-over { background:var(--late); }
+  .leg { font-size:12px; color:var(--cinza); display:flex; gap:14px; flex-wrap:wrap; margin:6px 0; }
+  .leg i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:4px; vertical-align:-1px; }
+  .alerta { display:flex; gap:10px; padding:8px 0; border-bottom:1px solid #eef0f3; align-items:flex-start; }
+  .alerta:last-child { border-bottom:none; }
+  .alerta .ic { width:8px; height:8px; border-radius:50%; margin-top:6px; flex:none; }
+  .muted { color:var(--cinza); font-size:12px; }
+  .pipe { display:flex; flex-wrap:wrap; gap:4px; margin:8px 0; }
+  .et { flex:1 1 105px; border-radius:6px; padding:6px 8px; font-size:12px; border:1px solid var(--borda); background:#fafbfc; min-width:105px; }
+  .et b { display:block; font-size:11.5px; }
+  .et.feito { background:#e3f1e4; border-color:#b9dcbb; }
+  .et.atual { background:#fff0dc; border-color:var(--warn); }
+  .et.atual.parado { background:#fde4e4; border-color:var(--late); }
+  .et.ni { border-style:dashed; color:var(--cinza); }
+  .filtros { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:10px; }
+  .filtros select, .filtros input { font:inherit; font-size:13px; padding:5px 6px; border:1px solid var(--borda); border-radius:5px; background:#fff; }
+  .btn { font:inherit; font-size:13px; padding:6px 12px; border-radius:5px; border:1px solid var(--azul); background:var(--azul); color:#fff; cursor:pointer; }
+  .btn.sec { background:#fff; color:var(--azul); }
+  .btn.red { background:var(--late); border-color:var(--late); }
+  .btn:disabled { opacity:.45; cursor:default; }
+  .gantt { position:relative; }
+  .g-row { display:flex; align-items:center; height:26px; border-bottom:1px solid #f0f2f5; font-size:12px; }
+  .g-lab { width:280px; flex:none; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; padding-right:8px; }
+  .g-area { position:relative; flex:1; height:100%; }
+  .g-bar { position:absolute; top:6px; height:14px; border-radius:3px; }
+  .g-hoje { position:absolute; top:0; bottom:0; width:2px; background:var(--late); z-index:2; }
+  .g-mes { position:absolute; top:0; bottom:0; border-left:1px dashed #d5dae1; font-size:10.5px; color:var(--cinza); padding-left:3px; }
+  @media (max-width: 700px) { .g-lab { width:150px; } .g-mes { font-size:9px; } }
+  .mapa td { text-align:center; padding:4px; font-size:12px; }
+  .mapa td.c-ok { background:#e3f1e4; } .mapa td.c-parc { background:#fff0dc; } .mapa td.c-zero { background:#fde4e4; } .mapa td.c-folga { background:#f3f4f6; color:#b0b7c0; }
+  #login { max-width:340px; margin:70px auto; background:#fff; border:1px solid var(--borda); border-radius:10px; padding:26px; }
+  #login h2 { margin:0 0 4px; color:var(--azul); font-size:18px; }
+  #login label { display:block; font-size:12px; color:var(--cinza); margin:14px 0 4px; }
+  #login input { width:100%; padding:9px; font:inherit; border:1px solid var(--borda); border-radius:6px; }
+  #login .btn { width:100%; margin-top:18px; padding:10px; }
+  .erro { color:var(--late); font-size:13px; margin-top:10px; min-height:18px; }
+  #carregando { position:fixed; right:14px; bottom:14px; background:var(--azul); color:#fff; padding:7px 12px; border-radius:6px; font-size:12px; display:none; }
+  .det { cursor:pointer; } .det:hover td { background:#f7f9fc; }
+  .mc { border:1px solid var(--borda); border-radius:8px; padding:10px 12px; margin-bottom:8px; background:#fff; }
+  .mc .top { display:flex; justify-content:space-between; align-items:flex-start; gap:8px; }
+  .mc .meta { font-size:12px; color:var(--cinza); display:flex; flex-wrap:wrap; gap:3px 12px; margin-top:6px; }
+  .mc .bar { margin-top:8px; }
+  .mc label { display:flex; gap:8px; align-items:flex-start; }
+  .mc input[type=checkbox] { width:20px; height:20px; margin:0; flex:none; }
+  @media (max-width: 700px) {
+    body { font-size:13.5px; }
+    .kpis { grid-template-columns: 1fr 1fr; gap:8px; }
+    .kpi { padding:9px 10px; }
+    .kpi .v { font-size:21px; }
+    .card { padding:11px 10px; border-radius:6px; }
+    .card table:not(.mapa) { display:block; overflow-x:auto; }
+    td, th { padding:5px 6px; }
+    .et { flex:1 1 46%; min-width:0; }
+    .filtros { gap:6px; }
+    .filtros select { flex:1 1 45%; min-width:0; padding:7px 4px; font-size:13.5px; }
+    .filtros .btn { flex:1 1 30%; padding:9px 4px; font-size:13px; }
+    .filtros .esp { display:none; }
+    #login { margin:30px 12px; }
+    #login input { font-size:16px; }
+  }
+  textarea.copia { width:100%; height:120px; font-family:Consolas, monospace; font-size:12px; }
+  /* dashboard */
+  .dn { display:flex; gap:14px; align-items:center; flex-wrap:wrap; }
+  .dn svg { flex:none; } .dn-v { font-size:17px; font-weight:600; fill:#222; } .dn-l { font-size:10px; fill:#6b7480; }
+  .dn-leg { font-size:12.5px; flex:1; min-width:170px; } .dn-leg div { padding:2px 0; }
+  .dn-leg i, .leg i.c { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:6px; vertical-align:-1px; }
+  .hb-r { display:flex; align-items:center; gap:8px; padding:4px 0; font-size:12.5px; }
+  .hb-l { width:120px; flex:none; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .hb-a { flex:1; height:16px; background:#f1f3f6; border-radius:3px; display:flex; position:relative; }
+  .hb-a span { height:100%; display:block; } .hb-a span:first-child { border-radius:3px 0 0 3px; }
+  .hb-a em { position:absolute; top:-3px; bottom:-3px; width:2px; background:#222; }
+  .hb-v { width:118px; flex:none; text-align:right; white-space:nowrap; color:#444; }
+  .cb-v { font-size:11.5px; color:#444; height:16px; } .cb-l { font-size:11.5px; color:var(--cinza); margin-top:4px; white-space:nowrap; }
+  .vc { display:flex; gap:14px; align-items:stretch; height:260px; padding-top:4px; }
+  .vc-c { flex:1; display:flex; flex-direction:column; align-items:center; min-width:0; }
+  .vc-v { font-size:11.5px; color:#444; text-align:center; line-height:1.25; min-height:30px; }
+  .vc-a { flex:1; width:100%; max-width:110px; position:relative; border-bottom:1px solid var(--borda); }
+  .vc-p { position:absolute; bottom:0; left:0; right:0; background:#dde2e8; border-radius:3px 3px 0 0; }
+  .vc-r { position:absolute; bottom:0; top:0; left:24%; right:24%; display:flex; flex-direction:column-reverse; }
+  .vc-r span { display:block; width:100%; flex:none; }
+  @media (max-width: 700px) { .hb-l { width:78px; } .hb-v { width:96px; font-size:11px; } .vc { gap:4px; } .vc-v { font-size:10px; } }
+  /* ===== layout com menu lateral (v20) ===== */
+  :root { --lat:#14253d; --lat2:#1d3453; --lat-on:#2b5c95; --sombra:0 1px 2px rgba(16,24,40,.05), 0 1px 3px rgba(16,24,40,.08); --borda2:#e4e8ee; }
+  body { background:#f2f4f7; font-family:"Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; }
+  #telaApp { min-height:100vh; }
+  aside#lat { width:236px; flex:none; background:var(--lat); color:#c9d3e0; display:flex; flex-direction:column; position:sticky; top:0; height:100vh; z-index:40; transition:width .15s, left .2s; }
+  .lat-logo { background:#fff; margin:14px 14px 10px; border-radius:8px; padding:8px; display:flex; justify-content:center; }
+  .lat-logo .logo { width:150px; height:52px; }
+  .lat-app { color:#8fa1b9; font-size:11.5px; text-align:center; margin:-2px 0 8px; letter-spacing:.03em; }
+  nav#abas { display:block; flex:1; overflow-y:auto; padding:4px 0 10px; background:none; border:none; }
+  .lat-tit { font-size:10.5px; letter-spacing:.09em; text-transform:uppercase; color:#7489a5; padding:14px 20px 6px; font-weight:600; }
+  nav#abas button { display:flex; align-items:center; gap:11px; width:calc(100% - 16px); margin:1px 8px; padding:9px 12px; border:none; border-radius:7px; background:none; color:#c9d3e0; font:inherit; font-size:13.5px; cursor:pointer; text-align:left; }
+  nav#abas button:hover { background:var(--lat2); color:#fff; }
+  nav#abas button.on { background:var(--lat-on); color:#fff; font-weight:600; }
+  nav#abas svg { width:18px; height:18px; flex:none; stroke:currentColor; fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+  nav#abas .lb { flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .bdg { background:var(--late); color:#fff; border-radius:9px; font-size:11px; font-weight:700; padding:1px 7px; min-width:20px; text-align:center; }
+  .bdg.w { background:var(--warn); } .bdg:empty { display:none; }
+  .lat-pe { border-top:1px solid #ffffff1a; padding:12px 14px; font-size:12px; display:flex; align-items:center; gap:9px; }
+  .lat-pe .av { width:32px; height:32px; border-radius:50%; background:var(--lat-on); color:#fff; display:flex; align-items:center; justify-content:center; font-weight:700; flex:none; }
+  .lat-pe .nm { flex:1; min-width:0; color:#8fa1b9; } .lat-pe .nm b { color:#fff; display:block; font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .lat-pe button { background:none; border:1px solid #ffffff33; color:#c9d3e0; border-radius:6px; padding:5px 9px; cursor:pointer; font:inherit; font-size:12px; }
+  .lat-pe button:hover { background:var(--lat2); color:#fff; }
+  body.mini aside#lat { width:66px; }
+  body.mini .lb, body.mini .lat-tit, body.mini .lat-pe .nm, body.mini .lat-logo, body.mini .lat-app, body.mini .lat-pe button { display:none; }
+  body.mini nav#abas button { justify-content:center; padding:10px 0; position:relative; }
+  body.mini .bdg { position:absolute; top:3px; right:6px; padding:0 4px; min-width:0; font-size:9.5px; }
+  body.mini .lat-pe { justify-content:center; }
+  .principal { flex:1; min-width:0; display:flex; flex-direction:column; }
+  .topo { position:sticky; top:0; z-index:20; background:#fff; border-bottom:1px solid var(--borda2); display:flex; align-items:center; gap:12px; padding:10px 24px; flex-wrap:wrap; }
+  .topo h1 { margin:0; font-size:19px; font-weight:600; color:var(--lat); }
+  .topo .sub { font-size:12px; color:var(--cinza); }
+  .topo .esp { flex:1; }
+  .topo label { font-size:12.5px; color:var(--cinza); display:flex; align-items:center; gap:6px; }
+  .topo input[type=month] { font:inherit; font-size:13px; border:1px solid var(--borda); border-radius:6px; padding:5px 8px; background:#fff; color:var(--txt); }
+  .ib { background:#fff; border:1px solid var(--borda); border-radius:6px; padding:6px 11px; cursor:pointer; font:inherit; font-size:13px; color:var(--txt); }
+  .ib:hover { background:#f3f5f8; }
+  #bMenu { display:none; font-size:16px; padding:4px 10px; }
+  main { padding:20px 24px 40px; max-width:1500px; width:100%; margin:0 auto; }
+  #veu { display:none; position:fixed; inset:0; background:#0006; z-index:35; }
+  /* cartões, indicadores e tabelas */
+  .card { border:1px solid var(--borda2); border-radius:10px; box-shadow:var(--sombra); padding:16px 18px; margin-bottom:16px; }
+  .card h2 { font-size:15px; color:var(--lat); font-weight:600; }
+  .kpi { border:1px solid var(--borda2); border-left:4px solid #b9c9dd; border-radius:10px; box-shadow:var(--sombra); padding:12px 14px; }
+  .kpi.late { border-left-color:var(--late); } .kpi.warn { border-left-color:var(--warn); } .kpi.ok { border-left-color:var(--ok); }
+  .kpi .l { text-transform:uppercase; letter-spacing:.04em; font-size:10.5px; font-weight:600; }
+  .kpi .v { color:var(--lat); }
+  .kpis { gap:14px; margin-bottom:16px; }
+  th { background:#f6f8fb; color:#475467; font-size:12px; border-bottom:1px solid var(--borda2); }
+  td { border-bottom:1px solid #eef1f5; }
+  table tr:nth-child(even) > td { background:#fafbfd; }
+  .det:hover td { background:#eef4fb !important; }
+  .btn { border-radius:6px; padding:7px 14px; }
+  .tag { border-radius:6px; }
+  @media (max-width: 700px) {
+    aside#lat { position:fixed; left:-250px; top:0; height:100vh; width:236px !important; }
+    body.menu aside#lat { left:0; } body.menu #veu { display:block; }
+    body.mini .lb, body.mini .lat-tit, body.mini .lat-pe .nm, body.mini .lat-logo, body.mini .lat-app, body.mini .lat-pe button { display:revert; }
+    #bMenu { display:inline-block; } #bMini { display:none; }
+    .topo { padding:8px 10px; gap:8px; } .topo h1 { font-size:16px; } .topo .sub { display:none; }
+    .topo label { font-size:0; } .topo input[type=month] { font-size:13px; }
+    main { padding:12px 8px 40px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="telaLogin">
+  <div id="login">
+    <span class="logo" role="img" aria-label="ARIM componentes"></span>
+    <h2>Gestão – Controle de Horas</h2>
+    <div class="muted">Acesso da gestão (aba Gestores)</div>
+    <label>Usuário</label><input id="lu" autocomplete="username">
+    <label>Senha</label><input id="ls" type="password" autocomplete="current-password">
+    <button class="btn" id="bEntrar" onclick="entrar()">Entrar</button>
+    <div class="erro" id="lerro"></div>
+  </div>
+</div>
+
+<div id="telaApp" style="display:none">
+  <aside id="lat">
+    <div class="lat-logo"><span class="logo" role="img" aria-label="ARIM componentes"></span></div>
+    <div class="lat-app">GESTÃO DA FÁBRICA</div>
+  <nav id="abas">
+    <div class="lat-tit">Acompanhamento</div>
+    <button data-t="geral" class="on"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg><span class="lb">Visão geral</span><span class="bdg" id="bd-geral"></span></button>
+    <button data-t="dash"><svg viewBox="0 0 24 24"><path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M22 20H2"/></svg><span class="lb">Dashboard</span><span class="bdg" id="bd-dash"></span></button>
+    <div class="lat-tit">Planejamento</div>
+    <button data-t="projetos"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span class="lb">Projetos</span><span class="bdg" id="bd-projetos"></span></button>
+    <button data-t="tarefas"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M8 15h5"/></svg><span class="lb">Tarefas e prazos</span><span class="bdg" id="bd-tarefas"></span></button>
+    <div class="lat-tit">Equipe</div>
+    <button data-t="equipe"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17.5" cy="9" r="2.5"/><path d="M16 14.5a5 5 0 0 1 6 5"/></svg><span class="lb">Equipe</span><span class="bdg" id="bd-equipe"></span></button>
+    <button data-t="apont"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span class="lb">Apontamentos e Custos</span><span class="bdg" id="bd-apont"></span></button>
+    <div class="lat-tit">Saídas</div>
+    <button data-t="ctrl"><svg viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M8 13h8M8 17h5"/></svg><span class="lb">Relatório Controladoria</span><span class="bdg" id="bd-ctrl"></span></button>
+  </nav>
+    <div class="lat-pe"><div class="av" id="hAv"></div><div class="nm"><b id="hNome"></b><span id="hUser"></span></div><button onclick="sairApp()">Sair</button></div>
+  </aside>
+  <div id="veu" onclick="menuCel(false)"></div>
+  <div class="principal">
+    <div class="topo">
+      <button class="ib" id="bMenu" onclick="menuCel()" title="Menu">☰</button>
+      <button class="ib" id="bMini" onclick="recolhe()" title="Recolher / expandir o menu">☰</button>
+      <div><h1 id="titulo">Visão geral</h1><div class="sub" id="hAt"></div></div>
+      <span class="esp"></span>
+      <label>Período <input type="month" id="mes" onchange="render()"></label>
+      <button class="ib" onclick="atualizar()" title="Recarregar os dados da planilha">⟳ Atualizar</button>
+    </div>
+    <main id="conteudo"></main>
+  </div>
+</div>
+<div id="carregando">Carregando…</div>
+
+<script>
+/* ======= Parâmetros de alerta (recomendação de engenharia — ajustar conforme a gestão) ======= */
+const ALERTA_PRAZO_DIAS = 7;      // tarefa vence em até N dias
+const ALERTA_MATERIAL_DIAS = 45;  // tarefa sem material com prazo em até N dias = risco de atraso
+const ALERTA_ETAPA_DIAS = 10;     // projeto parado na mesma etapa há mais de N dias
+const ALERTA_DESVIO_PCT = 20;     // consumo de horas maior que % concluído + N pontos
+const ALERTA_APROV_DIAS = 5;      // SC aguardando aprovação há mais de N dias
+const META_APROVEITAMENTO = 0.80; // dashboard: aproveitamento ≥ meta = verde
+const CC_SETOR = '06.800';         // centro de custo do setor no relatório da Controladoria
+const MIN_APROVEITAMENTO = 0.60;  // dashboard: abaixo disso = vermelho (entre os dois = amarelo)
+
+let TOKEN = null, D = null, ABA = 'geral', SEL = {};
+const CEL = () => window.innerWidth < 700;
+let _larg = window.innerWidth; window.addEventListener('resize', () => { if ((window.innerWidth < 700) !== (_larg < 700)) { _larg = window.innerWidth; render(); } });
+const ETAPAS = [['aprovGerencia','Aprovação gerência'],['projetoConcluido','Projeto concluído'],['rmEmitida','RM emitida'],
+  ['rmGerente','RM aprov. Gerente'],['rmDiretor','RM aprov. Diretor'],['rmCeo','RM aprov. CEO'],
+  ['matEletrico','Material elétrico'],['matMecanico','Material mecânico']];
+
+/* ---------------- utilitários ---------------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function pd(s) { const m = /^(\d{2})\/(\d{2})\/(\d{4})/.exec(s || ''); return m ? new Date(+m[3], m[2]-1, +m[1]) : null; }
+function fd(d) { return d ? ('0'+d.getDate()).slice(-2)+'/'+('0'+(d.getMonth()+1)).slice(-2)+'/'+d.getFullYear() : ''; }
+function dias(a, b) { return Math.round((b - a) / 864e5); }
+function fh(n, c) { const k = Math.pow(10, Math.max(c||0, 1)); return (Math.round((n||0)*k)/k).toLocaleString('pt-BR', {minimumFractionDigits: c||0, maximumFractionDigits: Math.max(c||0, 1)}); }
+function pc(n) { return isFinite(n) ? Math.round(n*100) + '%' : '–'; }
+function addD(d, n) { const x = new Date(d); x.setDate(x.getDate()+n); return x; }
+function hm(t) { const m = /^(\d{1,2}):(\d{2})/.exec(t||''); return m ? (+m[1])*60 + (+m[2]) : 0; }
+function nomeU(u) { const f = D.funcionarios.find(x => x.usuario === u); return f ? f.nome : u; }
+function capDia(f, d) { const w = d.getDay(); return w === 0 || w === 6 || (D.ferSet && D.ferSet[fd(d)]) ? 0 : (w === 5 ? f.jornadaSexta : f.jornada); }
+function ausDe(f, d) { return (D.ausencias || []).find(a => a.usuario === f.usuario && pd(a.de) <= d && d <= (pd(a.ate) || pd(a.de))); }
+function capPeriodo(f, ini, fim) { let s = 0; for (let d = new Date(ini); d <= fim; d = addD(d,1)) s += capDia(f, d); return s; }
+function tag(k, t) { return '<span class="tag t-'+k+'">'+esc(t)+'</span>'; }
+function load(on) { $('#carregando').style.display = on ? 'block' : 'none'; }
+function chama(fn, args, ok) {
+  load(true);
+  const run = google.script.run.withSuccessHandler(r => { load(false); ok(r); })
+    .withFailureHandler(e => { load(false); const m = e && e.message || String(e);
+      if (m.indexOf('SESSAO_EXPIRADA') >= 0) { alert('Sessão expirada. Entre novamente.'); return mostraLogin(); } alert(m); });
+  run[fn].apply(run, args);
+}
+
+/* ---------------- login ---------------- */
+function mostraLogin() { TOKEN = null; $('#telaApp').style.display = 'none'; $('#telaLogin').style.display = 'block'; $('#ls').value = ''; }
+function entrar() {
+  $('#lerro').textContent = ''; $('#bEntrar').disabled = true;
+  google.script.run.withSuccessHandler(r => { $('#bEntrar').disabled = false; TOKEN = r.token; recebe(r.dados);
+      $('#telaLogin').style.display = 'none'; $('#telaApp').style.display = 'flex'; })
+    .withFailureHandler(e => { $('#bEntrar').disabled = false; $('#lerro').textContent = e.message; })
+    .loginGestor($('#lu').value, $('#ls').value);
+}
+$('#ls').addEventListener('keydown', e => { if (e.key === 'Enter') entrar(); });
+function sairApp() { if (TOKEN) google.script.run.sairGestor(TOKEN); mostraLogin(); }
+function atualizar() { chama('carregarGestao', [TOKEN], recebe); }
+setInterval(() => { if (TOKEN && !document.hidden) atualizar(); }, 5 * 60 * 1000);
+
+document.querySelectorAll('#abas button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#abas button').forEach(x => x.classList.remove('on'));
+  b.classList.add('on'); ABA = b.dataset.t; menuCel(false); window.scrollTo(0, 0); render();
+});
+function menuCel(v) { document.body.classList.toggle('menu', v); }
+function recolhe() { const m = document.body.classList.toggle('mini'); try { localStorage.setItem('gestaoMini', m ? '1' : ''); } catch (e) {} }
+try { if (localStorage.getItem('gestaoMini')) document.body.classList.add('mini'); } catch (e) {}
+const TITULOS = { geral: 'Visão geral', dash: 'Dashboard', projetos: 'Projetos', tarefas: 'Tarefas e prazos', equipe: 'Equipe',
+  apont: 'Apontamentos e Custos', ctrl: 'Relatório para a Controladoria' };
+function contadores() {
+  const bd = (t, n, w) => { const e = $('#bd-' + t); if (e) { e.textContent = n ? n : ''; e.className = 'bdg' + (w ? ' w' : ''); e.title = n ? n + ' ' + w : ''; } };
+  const al = alertas();
+  bd('geral', al.filter(a => a.k === 'late').length, '');
+  bd('projetos', D.projetos.filter(p => situacaoProj(p).k === 'late').length, '');
+  bd('tarefas', D.tarefas.filter(t => t.farol.k === 'late').length, '');
+  bd('apont', D.apontamentos.filter(a => !a.aprovacao).length, 'w');
+}
+
+/* ---------------- preparação dos dados ---------------- */
+function recebe(d) {
+  D = d; D.hojeD = pd(d.hoje); D.ferSet = {}; (d.feriados || []).forEach(x => D.ferSet[x] = 1);
+  if (!$('#mes').value) $('#mes').value = D.hojeD.getFullYear() + '-' + ('0'+(D.hojeD.getMonth()+1)).slice(-2);
+  $('#hNome').textContent = d.usuario.nome; $('#hUser').textContent = d.usuario.perfil; $('#hAv').textContent = String(d.usuario.nome || '?').charAt(0).toUpperCase();
+  $('#hAt').textContent = 'Atualizado ' + d.agora;
+  D.funcionarios = D.funcionarios.filter(f => f.ativo);
+  D.ativ = {}; D.atividades.forEach(a => D.ativ[a.codigo] = a);
+  D.apontamentos.forEach(a => { a.d = pd(a.data); a.ind = a.tipo === 'Indireta'; a.avulsa = a.tarefa === 'AVULSA'; a.aus = a.atividade === (D.ativAusencia || 'IND-06'); a.tarefaTxt = a.avulsa ? 'Não planejada' : a.tarefa; });
+  const validos = D.apontamentos.filter(a => a.aprovacao !== 'Recusado');
+  // último % concluído informado por tarefa
+  const ult = {};
+  validos.slice().sort((a,b) => a.d - b.d || hm(a.ini) - hm(b.ini)).forEach(a => { if (a.pct !== '') ult[a.tarefa] = Number(String(a.pct).replace(',','.')); });
+  D.tarefas.forEach(t => {
+    t.prazoD = pd(t.prazo); t.dias = t.prazoD ? dias(D.hojeD, t.prazoD) : null;
+    t.consumo = t.previstas ? t.realizadas / t.previstas : 0;
+    t.pct = ult[t.id] != null ? ult[t.id] : (t.status === 'Concluída' ? 100 : null);
+    t.ativNome = (D.ativ[t.atividade] || {}).nome || t.atividade;
+    t.aberta = t.status === 'Aberta' || t.status === 'Em andamento';
+    t.farol = farol(t);
+    // início estimado: prazo menos a duração pelas horas previstas (8,5 h/dia útil)
+    let n = Math.max(1, Math.ceil(t.previstas / 8.5)), s = t.prazoD ? new Date(t.prazoD) : null;
+    if (s) { while (n > 1) { s = addD(s, -1); if (s.getDay() !== 0 && s.getDay() !== 6) n--; } }
+    t.inicioD = s;
+  });
+  (D.pedidos = D.pedidos || []).forEach(p => {
+    p.previsaoD = pd(p.previsao); p.scD = pd(p.dataSc);
+    p.k = { 'Entregue':'ok', 'No prazo':'on', 'Entrega próxima':'warn', 'Atrasado':'late', 'PC sem previsão':'warn',
+            'Aguardando aprovação':'block', 'Aguardando SC':'block', 'RM não emitida':'canc' }[p.status] || 'on';
+  });
+  D.projetos.forEach(p => {
+    const ts = D.tarefas.filter(t => t.projeto === p.codigo && t.status !== 'Cancelada');
+    p.tarefas = ts;
+    p.planejadas = ts.reduce((s,t) => s + t.previstas, 0);
+    const ap = validos.filter(a => a.projeto === p.codigo);
+    p.real = ap.reduce((s,a) => s + a.horas, 0);
+    p.retr = ap.filter(a => a.tipo === 'Retrabalho').reduce((s,a) => s + a.horas, 0);
+    p.avulsas = ap.filter(a => a.avulsa);
+    p.hAvulsa = p.avulsas.reduce((s,a) => s + a.horas, 0);
+    p.concluidas = ts.filter(t => t.status === 'Concluída').length;
+    p.atrasadas = ts.filter(t => t.farol.k === 'late').length;
+    p.termino = ts.reduce((m,t) => t.prazoD && (!m || t.prazoD > m) ? t.prazoD : m, null);
+    let ultimo = -1; ETAPAS.forEach((e,i) => { if (pd(p[e[0]])) ultimo = i; });
+    p.etapaAtual = ultimo + 1 < ETAPAS.length ? ultimo + 1 : null;
+    p.desde = ultimo >= 0 ? pd(p[ETAPAS[ultimo][0]]) : null;
+    p.parado = p.desde ? dias(p.desde, D.hojeD) : null;
+    p.ativo = ts.length === 0 || ts.some(t => t.aberta);
+  });
+  render();
+}
+
+function farol(t) {
+  if (t.status === 'Cancelada') return {k:'canc', t:'Cancelada'};
+  if (t.status === 'Concluída') return {k:'ok', t:'Concluída'};
+  if (t.dias != null && t.dias < 0) return {k:'late', t:'Atrasada ' + (-t.dias) + ' d'};
+  if (t.previstas && t.consumo > 1) return {k:'late', t:'Horas estouradas'};
+  if (t.liberada !== 'SIM') return {k:'block', t:'Aguardando material'};
+  if (t.dias != null && t.dias <= ALERTA_PRAZO_DIAS) return {k:'warn', t:'Vence em ' + t.dias + ' d'};
+  if (t.pct != null && t.consumo*100 > t.pct + ALERTA_DESVIO_PCT) return {k:'warn', t:'Risco de estouro'};
+  return {k:'on', t: t.status === 'Em andamento' ? 'Em andamento' : 'No prazo'};
+}
+
+function periodo() {
+  const [y, m] = $('#mes').value.split('-').map(Number);
+  const ini = new Date(y, m-1, 1), fim = new Date(y, m, 0);
+  const ate = fim < D.hojeD ? fim : (ini > D.hojeD ? null : D.hojeD);
+  return { ini, fim, ate, nome: ini.toLocaleDateString('pt-BR', {month:'long', year:'numeric'}) };
+}
+function apPeriodo(P, incluiRecusado) {
+  return D.apontamentos.filter(a => a.d >= P.ini && a.d <= P.fim && (incluiRecusado || a.aprovacao !== 'Recusado'));
+}
+
+function alertas() {
+  const out = [];
+  D.tarefas.filter(t => t.farol.k === 'late').forEach(t =>
+    out.push({k:'late', t: t.id + ' – ' + t.farol.t + ': ' + t.descricao, s: nomeU(t.responsavel) + ' · prazo ' + t.prazo + ' · ' + fh(t.realizadas) + '/' + fh(t.previstas) + ' h'}));
+  D.tarefas.filter(t => t.aberta && t.liberada !== 'SIM' && t.dias != null && t.dias >= 0 && t.dias <= ALERTA_MATERIAL_DIAS).forEach(t =>
+    out.push({k:'block', t: t.id + ' sem material e prazo em ' + t.dias + ' dias', s: t.descricao + ' · ' + nomeU(t.responsavel)}));
+  D.tarefas.filter(t => t.farol.k === 'warn').forEach(t =>
+    out.push({k:'warn', t: t.id + ' – ' + t.farol.t, s: t.descricao + ' · ' + nomeU(t.responsavel)}));
+  D.projetos.filter(p => p.ativo && p.etapaAtual != null && p.parado > ALERTA_ETAPA_DIAS).forEach(p =>
+    out.push({k:'late', t: p.codigo + ' parado há ' + p.parado + ' dias aguardando: ' + ETAPAS[p.etapaAtual][1], s: p.obs ? p.obs.slice(0, 180) + (p.obs.length > 180 ? '…' : '') : ''}));
+  D.projetos.filter(p => p.ativo && p.previstas && Math.abs(p.planejadas - p.previstas) > 0.5).forEach(p =>
+    out.push({k:'warn', t: p.codigo + ': horas detalhadas em tarefas (' + fh(p.planejadas) + ' h) diferentes do previsto no projeto (' + fh(p.previstas) + ' h)', s: 'Conferir aba Tarefas × Projetos'}));
+  D.pedidos.filter(p => p.status === 'Atrasado').forEach(p =>
+    out.push({k:'late', t: 'Pedido atrasado: ' + p.fornecedor + ' PC ' + p.pc + ' (' + p.atraso + ' d)', s: p.projeto + ' · ' + p.descricao + ' · previsão ' + p.previsao}));
+  D.pedidos.filter(p => p.status === 'Aguardando aprovação' && p.scD && dias(p.scD, D.hojeD) >= ALERTA_APROV_DIAS).forEach(p =>
+    out.push({k:'block', t: p.projeto + ' – SC ' + p.sc + ' ' + p.fornecedor + ' aguardando aprovação há ' + dias(p.scD, D.hojeD) + ' dias', s: (p.aprovacao || '') + ' · orçado R$ ' + fh(p.orcado, 2)}));
+  D.pedidos.filter(p => p.status === 'Entrega próxima').forEach(p =>
+    out.push({k:'on', t: 'Entrega prevista ' + p.previsao + ': ' + p.fornecedor + ' PC ' + p.pc, s: p.projeto + ' · ' + p.descricao}));
+  D.projetos.forEach(p => { const pa = p.avulsas.filter(a => !a.aprovacao); if (pa.length)
+    out.push({k:'warn', t: p.codigo + ': ' + fh(pa.reduce((s,a)=>s+a.horas,0),1) + ' h em atividade não planejada aguardando avaliação', s: 'Avaliar se vira tarefa (aba Tarefas) · ' + [...new Set(pa.map(a => nomeU(a.usuario)))].join(', ')}); });
+  const pend = D.apontamentos.filter(a => !a.aprovacao);
+  if (pend.length) out.push({k:'warn', t: pend.length + ' apontamento(s) aguardando aprovação (' + fh(pend.reduce((s,a)=>s+a.horas,0),1) + ' h)', s: 'Aba Apontamentos e Custos'});
+  // apontamento incompleto no último dia útil
+  let du = addD(D.hojeD, -1); while (du.getDay() === 0 || du.getDay() === 6) du = addD(du, -1);
+  D.funcionarios.forEach(f => {
+    const h = D.apontamentos.filter(a => a.usuario === f.usuario && a.d && +a.d === +du && a.aprovacao !== 'Recusado').reduce((s,a)=>s+a.horas,0);
+    const aus = ausDe(f, du);
+    if (aus && !aus.horas) return;
+    const cap = Math.max(0, capDia(f, du) - (aus ? aus.horas : 0));
+    if (cap && h < cap * 0.95) out.push({k:'warn', t: f.nome + ': ' + fh(h,1) + ' de ' + fh(cap,1) + ' h apontadas em ' + fd(du), s: 'Apontamento incompleto do último dia útil'});
+  });
+  D.funcionarios.forEach(f => {
+    const ausHoje = ausDe(f, D.hojeD);
+    if (!(ausHoje && !ausHoje.horas) && !D.tarefas.some(t => t.responsavel === f.usuario && t.aberta && t.liberada === 'SIM'))
+      out.push({k:'on', t: f.nome + ' sem tarefa liberada', s: 'Só poderá apontar horas indiretas – emitir tarefa ou verificar material'});
+  });
+  return out;
+}
+
+/* ---------------- telas ---------------- */
+function render() {
+  if (!D) return;
+  $('#titulo').textContent = TITULOS[ABA] || '';
+  const f = { geral: telaGeral, dash: telaDash, ctrl: telaCtrl, projetos: telaProjetos, tarefas: telaTarefas, equipe: telaEquipe, apont: telaApont }[ABA];
+  $('#conteudo').innerHTML = f();
+  contadores();
+  if (ABA === 'apont') ligaApont();
+}
+
+function kpi(l, v, s, cls) { return '<div class="kpi '+(cls||'')+'"><div class="l">'+l+'</div><div class="v">'+v+'</div><div class="s">'+(s||'')+'</div></div>'; }
+function barraHoras(prod, retr, ind, cap) {
+  const tot = Math.max(cap, prod + retr + ind, 0.0001);
+  const w = x => (x / tot * 100).toFixed(1) + '%';
+  return '<div class="bar" title="Produtiva '+fh(prod,1)+' h · Retrabalho '+fh(retr,1)+' h · Indireta '+fh(ind,1)+' h · Capacidade '+fh(cap,1)+' h">' +
+    '<span class="b-prod" style="width:'+w(prod)+'"></span><span class="b-retr" style="width:'+w(retr)+'"></span><span class="b-ind" style="width:'+w(ind)+'"></span></div>';
+}
+function barraConsumo(c) {
+  const w = Math.min(c, 1) * 100;
+  return '<div class="bar" title="'+pc(c)+' das horas previstas"><span class="'+(c > 1 ? 'b-over' : 'b-prod')+'" style="width:'+w.toFixed(0)+'%"></span></div>';
+}
+
+function telaGeral() {
+  const P = periodo(), ap = apPeriodo(P);
+  const abertas = D.tarefas.filter(t => t.aberta);
+  const lib = abertas.filter(t => t.liberada === 'SIM').length;
+  const late = D.tarefas.filter(t => t.farol.k === 'late').length;
+  const vence = abertas.filter(t => t.dias != null && t.dias >= 0 && t.dias <= ALERTA_PRAZO_DIAS).length;
+  const cap = P.ate ? D.funcionarios.reduce((s,f) => s + capPeriodo(f, P.ini, P.ate), 0) : 0;
+  const hAp = ap.reduce((s,a)=>s+a.horas,0), hProd = ap.filter(a => !a.ind).reduce((s,a)=>s+a.horas,0);
+  const pend = D.apontamentos.filter(a => !a.aprovacao);
+  let h = '<div class="grid kpis">' +
+    kpi('Projetos ativos', D.projetos.filter(p => p.ativo).length) +
+    kpi('Tarefas em aberto', abertas.length, lib + ' liberadas · ' + (abertas.length - lib) + ' aguardando material') +
+    kpi('Tarefas atrasadas', late, '', late ? 'late' : 'ok') +
+    kpi('Vencem em ' + ALERTA_PRAZO_DIAS + ' dias', vence, '', vence ? 'warn' : '') +
+    kpi('Horas apontadas (' + P.nome + ')', fh(hAp), 'capacidade até hoje ' + fh(cap) + ' h · ' + pc(cap ? hAp/cap : NaN)) +
+    kpi('Horas produtivas', pc(hAp ? hProd/hAp : NaN), fh(hProd) + ' h em projetos') +
+    kpi('Compras aguardando aprovação', D.pedidos.filter(p => p.status === 'Aguardando aprovação').length,
+      'R$ ' + fh(D.pedidos.filter(p => p.status === 'Aguardando aprovação').reduce((s,p) => s + p.orcado, 0), 2), D.pedidos.some(p => p.status === 'Aguardando aprovação') ? 'warn' : '') +
+    kpi('Pedidos atrasados', D.pedidos.filter(p => p.status === 'Atrasado').length, '', D.pedidos.some(p => p.status === 'Atrasado') ? 'late' : 'ok') +
+    kpi('Apontamentos a aprovar', pend.length, fh(pend.reduce((s,a)=>s+a.horas,0),1) + ' h', pend.length ? 'warn' : '') +
+    '</div>';
+  const al = alertas();
+  h += '<div class="grid duas"><div class="card"><h2>Alertas (' + al.length + ')</h2>' +
+    (al.length ? al.map(a => '<div class="alerta"><span class="ic" style="background:var(--'+a.k+')"></span><div><div>'+esc(a.t)+'</div><div class="muted">'+esc(a.s)+'</div></div></div>').join('') : '<div class="muted">Nenhum alerta.</div>') + '</div>';
+  // equipe hoje
+  h += '<div class="card"><h2>Equipe hoje – ' + D.hoje + '</h2><table><tr><th>Funcionário</th><th>Última atividade</th><th class="n">Hoje</th><th style="width:28%"></th></tr>';
+  D.funcionarios.forEach(f => {
+    const hj = D.apontamentos.filter(a => a.usuario === f.usuario && +a.d === +D.hojeD && a.aprovacao !== 'Recusado').sort((a,b) => hm(b.fim) - hm(a.fim));
+    const capH = capDia(f, D.hojeD), tot = hj.reduce((s,a)=>s+a.horas,0);
+    const u = hj[0], ausH = ausDe(f, D.hojeD);
+    h += '<tr><td><b>'+esc(f.nome)+'</b><div class="muted">'+esc(f.setor)+'</div></td><td>'+(ausH && !u ? tag('canc', ausH.motivo || 'Ausente') + (ausH.horas ? ' ' + fh(ausH.horas,1) + ' h' : '') : '')+(u ? esc(u.avulsa ? 'Não planejada · ' + u.projeto : u.tarefa)+' · '+esc(u.ini)+'–'+esc(u.fim)+'<div class="muted">'+esc((D.ativ[u.atividade]||{}).nome||u.atividade)+'</div>' : (ausH ? '' : '<span class="muted">sem apontamento</span>'))+
+      '</td><td class="n">'+fh(tot,1)+' / '+fh(capH,1)+' h</td><td>'+barraHoras(
+        hj.filter(a=>a.tipo==='Produtiva').reduce((s,a)=>s+a.horas,0), hj.filter(a=>a.tipo==='Retrabalho').reduce((s,a)=>s+a.horas,0),
+        hj.filter(a=>a.ind).reduce((s,a)=>s+a.horas,0), capH)+'</td></tr>';
+  });
+  h += '</table><div class="leg"><span><i class="b-prod"></i>Produtiva</span><span><i class="b-retr"></i>Retrabalho</span><span><i class="b-ind"></i>Indireta</span></div></div></div>';
+  // projetos resumo + perdas
+  h += '<div class="grid duas"><div class="card"><h2>Projetos – horas</h2><table><tr><th>Projeto</th><th>Etapa atual</th><th class="n">Prev.</th><th class="n">Real.</th><th style="width:25%">Consumo</th></tr>';
+  D.projetos.filter(p => p.ativo).forEach(p => {
+    const c = p.previstas ? p.real / p.previstas : 0;
+    h += '<tr><td><b>'+esc(p.codigo)+'</b> '+esc(p.nome)+'</td><td>'+(p.etapaAtual != null ? tag(p.parado > ALERTA_ETAPA_DIAS ? 'late' : 'warn', ETAPAS[p.etapaAtual][1] + (p.parado != null ? ' · ' + p.parado + ' d' : '')) : tag('on','Execução'))+
+      '</td><td class="n">'+fh(p.previstas)+'</td><td class="n">'+fh(p.real,1)+'</td><td>'+barraConsumo(c)+'</td></tr>';
+  });
+  h += '</table></div>';
+  const perdas = {};
+  ap.filter(a => a.ind || a.tipo === 'Retrabalho').forEach(a => {
+    const k = (a.aus ? 'Ausência – ' : '') + (a.motivo || (a.ind ? ((D.ativ[a.atividade]||{}).nome || a.atividade) : 'Retrabalho (sem motivo)'));
+    perdas[k] = (perdas[k] || 0) + a.horas;
+  });
+  const pl = Object.entries(perdas).sort((a,b) => b[1] - a[1]), max = pl.length ? pl[0][1] : 1;
+  h += '<div class="card"><h2>Horas não produtivas – ' + P.nome + '</h2>' + (pl.length ? '<table>' + pl.map(([k,v]) =>
+    '<tr><td>'+esc(k)+'</td><td class="n">'+fh(v,1)+' h</td><td style="width:45%"><div class="bar"><span class="b-ind" style="width:'+(v/max*100).toFixed(0)+'%"></span></div></td></tr>').join('') + '</table>'
+    : '<div class="muted">Nenhuma hora indireta ou de retrabalho no período.</div>') + '</div></div>';
+  return h;
+}
+
+/* ---------------- dashboard (gráficos desenhados no próprio app) ---------------- */
+const CORES = ['#1f4e8c','#f0a33a','#3a9a5b','#d9534f','#8e5bb5','#3d9fc9','#9aa5b1','#c58b4f','#5c6b7a','#e4c94b'];
+const C_PROD = 'var(--azul)', C_RETR = 'var(--late)', C_IND = '#9aa5b1', C_AUS = '#c7b2e3';
+function legenda(itens) { return '<div class="leg">' + itens.map(g => '<span><i class="c" style="background:'+g[1]+'"></i>'+esc(g[0])+'</span>').join('') + '</div>'; }
+function donut(itens, unid) {
+  unid = unid || 'h';
+  const dec = unid === 'h' ? 1 : 0;
+  itens = itens.filter(x => x.v > 0.001);
+  const tot = itens.reduce((s,x) => s + x.v, 0);
+  if (!tot) return '<div class="muted">Sem dados no período.</div>';
+  const R = 62, r = 38, cx = 70, cy = 70, P = (rad, a) => (cx + rad*Math.cos(a)).toFixed(2) + ' ' + (cy + rad*Math.sin(a)).toFixed(2);
+  let a0 = -Math.PI / 2, p = '';
+  itens.forEach((x, i) => {
+    x.c = x.c || CORES[i % CORES.length];
+    const f = x.v / tot, a1 = a0 + f * 2 * Math.PI, tt = '<title>'+esc(x.l)+': '+fh(x.v,dec)+' '+unid+' ('+pc(f)+')</title>';
+    if (f > 0.9999) p += '<circle cx="'+cx+'" cy="'+cy+'" r="'+((R+r)/2)+'" style="fill:none;stroke:'+x.c+';stroke-width:'+(R-r)+'px">'+tt+'</circle>';
+    else p += '<path d="M'+P(R,a0)+' A'+R+' '+R+' 0 '+(a1-a0 > Math.PI ? 1 : 0)+' 1 '+P(R,a1)+' L'+P(r,a1)+' A'+r+' '+r+' 0 '+(a1-a0 > Math.PI ? 1 : 0)+' 0 '+P(r,a0)+'Z" style="fill:'+x.c+'">'+tt+'</path>';
+    a0 = a1;
+  });
+  return '<div class="dn"><svg viewBox="0 0 140 140" width="140" height="140">' + p +
+    '<text x="70" y="70" text-anchor="middle" class="dn-v">'+fh(tot,dec)+'</text><text x="70" y="86" text-anchor="middle" class="dn-l">'+esc(unid)+'</text></svg>' +
+    '<div class="dn-leg">' + itens.map(x => '<div><i style="background:'+x.c+'"></i>'+esc(x.l)+' <b>'+fh(x.v,dec)+' '+esc(unid)+'</b> <span class="muted">'+pc(x.v/tot)+'</span></div>').join('') + '</div></div>';
+}
+function barrasH(linhas) {
+  if (!linhas.length) return '<div class="muted">Sem dados.</div>';
+  const maxG = Math.max(0.0001, ...linhas.map(x => Math.max(x.segs.reduce((s,g) => s + g.v, 0), x.ref || 0, x.tot || 0)));
+  return linhas.map(x => {
+    const tot = x.segs.reduce((s,g) => s + g.v, 0), max = Math.max(0.0001, x.tot || maxG, tot, x.ref || 0);
+    return '<div class="hb-r"><div class="hb-l" title="'+esc(x.tit || x.l)+'">'+esc(x.l)+'</div><div class="hb-a"'+(x.tot ? ' title="Disponível no mês: '+fh(x.tot,1)+' h"' : '')+'>' +
+      x.segs.map(g => g.v > 0 ? '<span style="width:'+(g.v/max*100).toFixed(2)+'%;background:'+g.c+'" title="'+esc(g.t)+': '+fh(g.v,1)+' h"></span>' : '').join('') +
+      (x.ref ? '<em style="left:calc('+(x.ref/max*100).toFixed(2)+'% - 1px)" title="'+esc(x.refT || '')+': '+fh(x.ref,1)+' h"></em>' : '') +
+      '</div><div class="hb-v">' + (x.txt != null ? x.txt : fh(tot,1) + ' h') + '</div></div>';
+  }).join('');
+}
+function papel(f) { const m = /\(([^)]+)\)/.exec(f.setor || ''); return m ? m[1] : (f.setor || ''); }
+function colunasProj(cols, pessoas) {
+  if (!cols.length) return '<div class="muted">Sem projetos com horas previstas ou realizadas.</div>';
+  // escala em % do previsto de cada projeto: coluna cinza = 100 % do previsto
+  const pct = c => c.prev ? c.real / c.prev : 0;
+  const topo = Math.max(1, ...cols.map(pct));
+  return '<div class="vc">' + cols.map(c => {
+    let segs = '';
+    const base = c.prev || Math.max(c.real, 0.0001);
+    pessoas.forEach(p => { const v = c.por[p.usuario] || 0; if (v > 0) segs += '<span style="height:'+(v/base/topo*100).toFixed(2)+'%;background:'+p.cor+'" title="'+esc(c.l)+' – '+esc(p.rot)+': '+fh(v,1)+' h ('+pc(v/base)+' do previsto)"></span>'; });
+    const k = !c.prev ? '' : pct(c) > 1 ? 'color:var(--late)' : pct(c) >= 0.9 ? 'color:var(--warn)' : '';
+    return '<div class="vc-c"><div class="vc-v"><b style="'+k+'">'+(c.prev ? pc(pct(c)) : 'sem previsão')+'</b><br>'+fh(c.real,1)+' / '+fh(c.prev)+' h</div>' +
+      '<div class="vc-a">' + (c.prev ? '<div class="vc-p" style="height:'+(100/topo).toFixed(2)+'%" title="Previsto: '+fh(c.prev)+' h = 100 %"></div>' : '') +
+      '<div class="vc-r">' + segs + '</div></div><div class="cb-l" title="'+esc(c.tit)+'">'+esc(c.l)+'</div></div>';
+  }).join('') + '</div>';
+}
+function cardPrazos() {
+  const L = D.projetos.map(p => ({ p, z: prazoProj(p), ini: inicioProj(p) })).filter(o => o.z.prev && o.z.real);
+  if (!L.length) return '<div class="card"><h2>Prazos – previsto × real</h2><div class="muted">Nenhum projeto com prazo previsto (aba Projetos, coluna T, ou prazos nas tarefas).</div></div>';
+  L.forEach(o => { if (!o.ini || o.ini > o.z.prev) o.ini = o.z.prev < D.hojeD ? o.z.prev : D.hojeD; });
+  L.sort((a, b) => b.z.atraso - a.z.atraso);
+  const atras = L.filter(o => o.z.atraso > 0), medio = atras.length ? atras.reduce((s, o) => s + o.z.atraso, 0) / atras.length : 0;
+  let ini = new Date(Math.min(D.hojeD, ...L.map(o => o.ini))), fim = new Date(Math.max(D.hojeD, ...L.map(o => Math.max(o.z.prev, o.z.real))));
+  ini = new Date(ini.getFullYear(), ini.getMonth(), 1); fim = new Date(fim.getFullYear(), fim.getMonth() + 1, 0);
+  const tot = dias(ini, fim) + 1, x = d => (dias(ini, d) / tot * 100).toFixed(2) + '%', w = (a, b) => ((dias(a, b) + 1) / tot * 100).toFixed(2) + '%';
+  let marcas = '';
+  for (let m = new Date(ini); m <= fim; m = new Date(m.getFullYear(), m.getMonth() + 1, 1))
+    marcas += '<div class="g-mes" style="left:' + x(m) + '">' + ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'][m.getMonth()] + '/' + String(m.getFullYear()).slice(-2) + '</div>';
+  let h = '<div class="card"><h2>Prazos – previsto × real</h2><div class="grid kpis" style="margin-bottom:8px">' +
+    kpi('Projetos com prazo', L.length) + kpi('No prazo', L.length - atras.length, '', 'ok') +
+    kpi('Atrasados (real ou projetado)', atras.length, '', atras.length ? 'late' : 'ok') +
+    kpi('Atraso médio', atras.length ? fh(medio) + ' d' : '–', 'dos projetos atrasados', atras.length ? 'late' : '') + '</div>' +
+    '<div class="leg"><span><i style="background:#b9c9dd"></i>Previsto</span><span><i style="background:var(--ok)"></i>Real no prazo</span><span><i style="background:var(--late)"></i>Real com atraso</span><span><i style="background:repeating-linear-gradient(45deg,var(--late) 0 3px,#f6c9c9 3px 6px)"></i>Projetado (ainda em andamento)</span><span>Linha vermelha = hoje</span></div>' +
+    '<div class="gantt"><div class="g-row" style="height:20px"><div class="g-lab"></div><div class="g-area">' + marcas + '</div></div>';
+  L.forEach(o => {
+    const z = o.z, cor = z.atraso > 0 ? 'var(--late)' : 'var(--ok)';
+    const fundo = z.proj ? (z.atraso > 0 ? 'repeating-linear-gradient(45deg,var(--late) 0 4px,#f6c9c9 4px 8px)' : 'repeating-linear-gradient(45deg,var(--ok) 0 4px,#cfe8d0 4px 8px)') : cor;
+    const tit = o.p.codigo + ' · previsto ' + fd(z.prev) + ' (' + z.prevFonte + ') · ' + (z.proj ? 'projetado ' : 'real ') + fd(z.real) + ' · ' + (z.atraso > 0 ? '+' + z.atraso + ' d' : 'no prazo') + (z.mot.length ? ' · ' + z.mot.join(' · ') : '');
+    h += '<div class="g-row" style="height:42px"><div class="g-lab" title="' + esc(tit) + '"><div><b>' + esc(o.p.codigo) + '</b> ' +
+      (z.atraso > 0 ? '<b style="color:var(--late)">+' + z.atraso + ' d</b>' : '<span style="color:var(--ok)">no prazo</span>') + '</div>' +
+      '<div class="muted" style="font-size:11px">prev. ' + fd(z.prev) + ' · ' + (z.proj ? 'proj. ' : 'real ') + fd(z.real) + '</div></div><div class="g-area">' +
+      '<div class="g-hoje" style="left:' + x(D.hojeD) + '"></div>' +
+      '<div class="g-bar" style="top:7px;height:11px;left:' + x(o.ini) + ';width:' + w(o.ini, z.prev) + ';background:#b9c9dd" title="' + esc(tit) + '"></div>' +
+      '<div class="g-bar" style="top:22px;height:11px;left:' + x(o.ini) + ';width:' + w(o.ini, z.real) + ';background:' + fundo + '" title="' + esc(tit) + '"></div></div></div>';
+  });
+  h += '</div><table style="margin-top:10px"><tr><th>Projeto</th><th>Previsto</th><th>Real / projetado</th><th class="n">Diferença</th><th>Motivo do atraso</th></tr>' +
+    L.map(o => '<tr><td><b>' + esc(o.p.codigo) + '</b></td><td>' + fd(o.z.prev) + '<div class="muted">' + esc(o.z.prevFonte) + '</div></td><td>' + fd(o.z.real) + '<div class="muted">' + (o.z.proj ? 'projeção' : 'real') + '</div></td><td class="n">' +
+      (o.z.atraso > 0 ? tag('late', '+' + o.z.atraso + ' d') : o.z.atraso < 0 ? tag('ok', o.z.atraso + ' d') : tag('ok', 'no prazo')) + '</td><td>' + (o.z.mot.length ? o.z.mot.map(esc).join('<br>') : '<span class="muted">–</span>') + '</td></tr>').join('') + '</table>' +
+    '<div class="muted" style="margin-top:8px">Previsto = "Entrega prevista" (aba Projetos, coluna T) ou, se vazia, o último prazo das tarefas. Real = "Entrega real" (coluna U) quando preenchida. ' +
+    'Para projetos em andamento o término é PROJETADO somando ao previsto o maior atraso atual: dias que a etapa da esteira passou de ' + ALERTA_ETAPA_DIAS + ' d parada, dias de tarefa vencida, ou dias que uma tarefa sem material já deveria ter começado (os atrasos não são somados entre si, pois correm em paralelo). Projeção = recomendação de engenharia, não substitui o cronograma.</div></div>';
+  return h;
+}
+function telaCtrl() {
+  const P = periodo(), ap = apPeriodo(P), pend = ap.filter(a => !a.aprovacao), soma = arr => arr.reduce((s,a) => s + a.horas, 0);
+  const R = dadosControladoria(), semN = R.linhas.filter(l => l.proj === '??');
+  return '<div class="card"><div class="filtros" style="margin:0"><div><h2 style="margin:0">' + esc(R.titulo) + '</h2>' +
+    '<div class="muted">Horas por projeto e por funcionário no mês selecionado no topo. Arquivo no modelo da controladoria (horas, não %).</div></div>' +
+    '<span class="esp" style="flex:1"></span>' +
+    '<button class="btn" onclick="baixaControladoria()">Baixar Excel (.xlsx)</button>' +
+    '<button class="btn sec" onclick="copiaControladoria()">Copiar tabela</button></div>' +
+    (pend.length ? '<div class="alerta"><span class="ic" style="background:var(--warn)"></span><div>' + pend.length + ' apontamento(s) (' + fh(soma(pend),1) + ' h) ainda sem aprovação entram no relatório. <span class="muted">Aprovar na tela Apontamentos e Custos antes de enviar.</span></div></div>' : '') +
+    (semN.length ? '<div class="alerta"><span class="ic" style="background:var(--warn)"></span><div>' + semN.length + ' projeto(s) sem nº de custo ("??"): ' + esc(semN.map(l => l.cod).join(', ')) + '. <span class="muted">Preencher a coluna Q da aba Projetos.</span></div></div>' : '') +
+    '<div class="tw" style="margin-top:10px">' + tabelaControladoriaHtml() + '</div>' +
+    '<textarea class="copia" id="txCtrl" style="display:none"></textarea></div>';
+}
+function telaDash() {
+  const P = periodo(), ap = apPeriodo(P);
+  const soma = arr => arr.reduce((s,a) => s + a.horas, 0);
+  const partes = arr => ({ prod: soma(arr.filter(a => a.tipo === 'Produtiva')), retr: soma(arr.filter(a => a.tipo === 'Retrabalho')),
+                           ind: soma(arr.filter(a => a.ind && !a.aus)), aus: soma(arr.filter(a => a.aus)) });
+  const capMes = D.funcionarios.reduce((s,f) => s + capPeriodo(f, P.ini, P.fim), 0);
+  const cap = P.ate ? D.funcionarios.reduce((s,f) => s + capPeriodo(f, P.ini, P.ate), 0) : 0;
+  const t = partes(ap), hAp = soma(ap), proj = t.prod + t.retr;
+  const aprov = cap - t.aus > 0 ? (proj - t.retr) / (cap - t.aus) : NaN;
+  const pend = ap.filter(a => !a.aprovacao);
+  let h = '';
+  h += '<div class="grid kpis">' +
+    kpi('Horas disponíveis no mês', fh(capMes) + ' h', 'jornada × dias úteis' + ((D.feriados || []).length ? ' − feriados' : '')) +
+    kpi('Horas apontadas', fh(hAp,1), pc(capMes ? hAp/capMes : NaN) + ' do mês · ' + pc(cap ? hAp/cap : NaN) + ' do disponível até hoje', cap && hAp/cap < 0.9 ? 'warn' : '') +
+    kpi('Em projeto', fh(proj,1), pc(hAp ? proj/hAp : NaN) + ' do apontado') +
+    kpi('Retrabalho', fh(t.retr,1), pc(hAp ? t.retr/hAp : NaN) + ' do apontado', t.retr ? 'late' : 'ok') +
+    kpi('Indiretas', fh(t.ind,1), pc(hAp ? t.ind/hAp : NaN) + ' do apontado') +
+    kpi('Ausência', fh(t.aus,1), 'IND-06 apontada') +
+    kpi('Aproveitamento', pc(aprov), '(projeto − retrabalho) ÷ (disponível até hoje − ausência)', isNaN(aprov) ? '' : aprov >= META_APROVEITAMENTO ? 'ok' : aprov >= MIN_APROVEITAMENTO ? 'warn' : 'late') +
+    '</div>';
+  // planejado × realizado por projeto (acumulado), realizado empilhado por funcionário
+  const pessoas = D.funcionarios.map((f, i) => ({ usuario: f.usuario, rot: f.nome + (papel(f) ? ' (' + papel(f) + ')' : ''), cor: CORES[i % CORES.length] }));
+  const validos = D.apontamentos.filter(a => a.aprovacao !== 'Recusado' && !a.ind);
+  const cols = D.projetos.filter(p => p.ativo && (p.previstas || p.real)).map(p => {
+    const por = {}; validos.filter(a => a.projeto === p.codigo).forEach(a => por[a.usuario] = (por[a.usuario] || 0) + a.horas);
+    return { l: p.codigo, tit: p.codigo + ' – ' + p.nome, prev: p.previstas, real: p.real, por };
+  });
+  const usados = pessoas.filter(p => cols.some(c => c.por[p.usuario]));
+  h += '<div class="card"><h2>Planejado × realizado por projeto (acumulado)</h2>' +
+    '<div class="muted" style="margin-bottom:6px">Cada coluna cinza = 100 % das horas previstas do projeto. As cores mostram quanto cada funcionário já apontou; % = realizado ÷ previsto (acima de 100 % = estourou).</div>' + colunasProj(cols, pessoas) +
+    legenda([['Previsto', '#dde2e8']].concat((usados.length ? usados : pessoas).map(p => [p.rot, p.cor]))) + '</div>';
+  h += cardPrazos();
+  // horas por funcionário no mês: usado × disponível no mês
+  const fu = D.funcionarios.map(f => {
+    const x = partes(ap.filter(a => a.usuario === f.usuario)), cm = capPeriodo(f, P.ini, P.fim), ch = P.ate ? capPeriodo(f, P.ini, P.ate) : 0;
+    const usado = x.prod + x.retr + x.ind + x.aus;
+    return { l: f.nome, tit: f.nome + ' – ' + f.setor, ref: ch, refT: 'Disponível até hoje', tot: cm,
+      segs: [{v:x.prod,c:C_PROD,t:'Produtiva'},{v:x.retr,c:C_RETR,t:'Retrabalho'},{v:x.ind,c:C_IND,t:'Indireta'},{v:x.aus,c:C_AUS,t:'Ausência'}],
+      txt: '<b>' + fh(usado,1) + '</b> de ' + fh(cm) + ' h · ' + pc(cm ? usado/cm : NaN) };
+  });
+  const pj = {};
+  ap.forEach(a => { const k = a.ind ? (a.aus ? 'Ausência' : 'Indiretas') : a.projeto; pj[k] = (pj[k] || 0) + a.horas; });
+  h += '<div class="grid duas"><div class="card"><h2>Horas por funcionário – ' + P.nome + '</h2>' +
+    '<div class="muted" style="margin-bottom:6px">Barra cheia = horas disponíveis no mês (jornada × dias úteis). Traço preto = disponível até hoje.</div>' + barrasH(fu) +
+    legenda([['Produtiva', C_PROD], ['Retrabalho', C_RETR], ['Indireta', C_IND], ['Ausência', C_AUS], ['Disponível no mês', '#f1f3f6']]) + '</div>' +
+    '<div class="card"><h2>Horas por projeto – ' + P.nome + '</h2>' +
+    donut(Object.entries(pj).sort((a,b) => b[1] - a[1]).map(([l,v]) => ({l, v, c: {Indiretas: C_IND, 'Ausência': C_AUS}[l]}))) + '</div></div>';
+  h += '<div class="muted">Horas disponíveis = jornada de cada funcionário ativo × dias úteis' + ((D.feriados || []).length ? ', descontando os feriados da aba Avisos' : ' (nenhum feriado cadastrado na aba Avisos)') + '. Apontamentos recusados não entram. ' +
+    'Metas de aproveitamento: ≥ ' + pc(META_APROVEITAMENTO) + ' verde, < ' + pc(MIN_APROVEITAMENTO) + ' vermelho (recomendação de engenharia – ajustar no topo do código).</div>';
+  return h;
+}
+
+/* ---------------- relatório para a Controladoria ---------------- */
+function dadosControladoria() {
+  const P = periodo(), ap = apPeriodo(P), fs = D.funcionarios;
+  const nomeMes = P.ini.toLocaleDateString('pt-BR', {month:'long'});
+  const titulo = 'Centro de custo ' + CC_SETOR + ' – ' + nomeMes.charAt(0).toUpperCase() + nomeMes.slice(1) + ' / ' + P.ini.getFullYear();
+  const linhas = [];
+  const porProj = {};
+  ap.filter(a => !a.ind).forEach(a => { (porProj[a.projeto] = porProj[a.projeto] || {})[a.usuario] = (porProj[a.projeto][a.usuario] || 0) + a.horas; });
+  const cods = D.projetos.filter(p => p.ativo || porProj[p.codigo]).map(p => p.codigo);
+  Object.keys(porProj).forEach(c => { if (!cods.includes(c)) cods.push(c); });
+  cods.forEach(c => {
+    const p = D.projetos.find(x => x.codigo === c) || { codigo: c, nome: c };
+    linhas.push({ tipo: 'proj', proj: p.nCusto || '??', desc: p.nome, cod: p.codigo, h: fs.map(f => (porProj[c] || {})[f.usuario] || 0) });
+  });
+  const somaF = (f, filtro) => ap.filter(a => a.usuario === f.usuario && filtro(a)).reduce((s,a) => s + a.horas, 0);
+  linhas.push({ tipo: 'proj', proj: '', desc: 'Horas indiretas (suporte técnico, reuniões, organização…)', cod: 'INDIRETA', h: fs.map(f => somaF(f, a => a.ind && !a.aus)) });
+  // ausências: IND-06 apontada + dias inteiros lançados na aba Ausências
+  const obs = [];
+  const ausF = fs.map(f => {
+    let h = somaF(f, a => a.aus), diasAus = 0; const mot = {};
+    for (let d = new Date(P.ini); d <= P.fim; d = addD(d, 1)) {
+      const a = ausDe(f, d), c = capDia(f, d);
+      if (a && !a.horas && c) { h += c; diasAus++; mot[a.motivo || 'ausente'] = (mot[a.motivo || 'ausente'] || 0) + 1; }
+    }
+    obs.push(Object.entries(mot).map(([m, n]) => m.toLowerCase() + ' ' + n + (n > 1 ? ' dias' : ' dia')).join(', '));
+    return h;
+  });
+  linhas.push({ tipo: 'proj', proj: '', desc: 'Ausências (férias, atestado, folga…)', cod: 'IND-06', h: ausF });
+  const nP = linhas.length;
+  const tot = fs.map((f, i) => linhas.reduce((s, l) => s + l.h[i], 0));
+  const pagas = fs.map(f => capPeriodo(f, P.ini, P.fim));
+  linhas.push({ tipo: 'tot', proj: '', desc: 'Total de horas', cod: '', h: tot });
+  linhas.push({ tipo: 'tot', proj: '', desc: 'Horas disponíveis no mês (jornada × dias úteis)', cod: '', h: pagas });
+  linhas.push({ tipo: 'tot', proj: '', desc: 'Diferença (horas não apontadas)', cod: '', h: pagas.map((p, i) => p - tot[i]) });
+  const nota = 'Gerado pelo app de gestão em ' + D.agora + '. Horas = apontamentos não recusados' +
+    (P.fim > D.hojeD ? ' até ' + D.hoje + ' (mês em andamento)' : '') + '. "??" = projeto sem nº de custo na aba Projetos (coluna Q).';
+  return { titulo, fs, linhas, nP, obs, nota, arq: 'Horas_Controladoria_' + $('#mes').value + '.xlsx' };
+}
+function tabelaControladoriaHtml() {
+  const R = dadosControladoria();
+  let h = '<table><tr><th>Projeto</th><th>Descrição</th>' + R.fs.map(f => '<th class="n">' + esc(f.nome) + '<div class="muted">' + esc(papel(f)) + '</div></th>').join('') + '<th class="n">Total</th></tr>';
+  R.linhas.forEach(l => {
+    const t = l.h.reduce((s,v) => s + v, 0), b = l.tipo === 'tot';
+    h += '<tr' + (b ? ' style="background:#f2f2f2;font-weight:600"' : '') + '><td>' + esc(l.proj) + '</td><td>' + esc(l.desc) + '</td>' +
+      l.h.map(v => '<td class="n">' + (v ? fh(v,1) : (b ? '0' : '–')) + '</td>').join('') + '<td class="n">' + fh(t,1) + '</td></tr>';
+  });
+  h += '<tr><td></td><td class="muted">Obs.</td>' + R.obs.map(o => '<td class="muted">' + esc(o) + '</td>').join('') + '<td></td></tr></table>';
+  return h + '<div class="muted">' + esc(R.nota) + '</div>';
+}
+function copiaControladoria() {
+  const R = dadosControladoria(), n = v => (Math.round(v * 10) / 10).toString().replace('.', ',');
+  let tx = R.titulo + '\n\nProjeto\tDescrição\t' + R.fs.map(f => f.nome + (papel(f) ? ' (' + papel(f) + ')' : '')).join('\t') + '\tTotal\n';
+  R.linhas.forEach(l => { tx += l.proj + '\t' + l.desc + '\t' + l.h.map(n).join('\t') + '\t' + n(l.h.reduce((s,v) => s + v, 0)) + '\n'; });
+  tx += '\tObs.\t' + R.obs.join('\t') + '\n';
+  const ta = $('#txCtrl'); ta.style.display = 'block'; ta.value = tx; ta.select();
+  let ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
+  alert(ok ? 'Tabela copiada. Cole no Excel (Ctrl+V).' : 'Selecione o texto da caixa e copie (Ctrl+C).');
+}
+function baixaControladoria() {
+  const R = dadosControladoria(), nf = R.fs.length;
+  const L = n => { let s = ''; n++; while (n) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };
+  const cT = L(2 + nf); // coluna do total
+  const rows = [[{v: R.titulo, s: 1}], [], [{v:'Projeto',s:2},{v:'Descrição',s:2}].concat(R.fs.map(f => ({v: f.nome + (papel(f) ? ' (' + papel(f) + ')' : ''), s: 2}))).concat([{v:'Total',s:2},{v:'Código no app',s:2}])];
+  const r0 = 4; // primeira linha de dados
+  R.linhas.forEach((l, i) => {
+    const r = r0 + i, b = l.tipo === 'tot', row = [{v: l.proj, s: b ? 5 : 3}, {v: l.desc, s: b ? 5 : 3}];
+    l.h.forEach((v, j) => {
+      const c = L(2 + j);
+      if (l.desc.startsWith('Total')) row.push({f: 'SUM(' + c + r0 + ':' + c + (r0 + R.nP - 1) + ')', v: v, s: 6});
+      else if (l.desc.startsWith('Diferença')) row.push({f: c + (r - 1) + '-' + c + (r - 2), v: v, s: 6});
+      else row.push({v: Math.round(v * 100) / 100, s: b ? 6 : 4});
+    });
+    row.push({f: 'SUM(C' + r + ':' + L(1 + nf) + r + ')', v: l.h.reduce((s,v) => s + v, 0), s: 6});
+    row.push({v: l.cod, s: 7});
+    rows.push(row);
+  });
+  rows.push([{v:'',s:0},{v:'Obs.',s:7}].concat(R.obs.map(o => ({v: o, s: 7}))));
+  rows.push([]); rows.push([{v: R.nota, s: 7}]);
+  const larg = [12, 52].concat(R.fs.map(() => 17)).concat([11, 14]);
+  baixaArquivo(xlsx('Horas', rows, larg), R.arq);
+}
+function baixaArquivo(bytes, nome) {
+  const b = new Blob([bytes], {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = nome;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+}
+/* gerador mínimo de .xlsx (zip sem compressão), sem bibliotecas externas */
+function xlsx(nomeAba, rows, larg) {
+  const x = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const col = n => { let s = ''; n++; while (n) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };
+  let sd = '';
+  rows.forEach((r, i) => {
+    sd += '<row r="' + (i + 1) + '"' + (i === 2 ? ' ht="32" customHeight="1"' : '') + '>';
+    r.forEach((c, j) => {
+      const ref = col(j) + (i + 1), s = c.s ? ' s="' + c.s + '"' : '';
+      if (c.f) sd += '<c r="' + ref + '"' + s + '><f>' + x(c.f) + '</f><v>' + (Math.round((c.v || 0) * 100) / 100) + '</v></c>';
+      else if (typeof c.v === 'number') sd += '<c r="' + ref + '"' + s + '><v>' + c.v + '</v></c>';
+      else sd += '<c r="' + ref + '"' + s + ' t="inlineStr"><is><t xml:space="preserve">' + x(c.v == null ? '' : c.v) + '</t></is></c>';
+    });
+    sd += '</row>';
+  });
+  const NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main', RN = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const files = {
+    '[Content_Types].xml': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>',
+    '_rels/.rels': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="' + RN + '/officeDocument" Target="xl/workbook.xml"/></Relationships>',
+    'xl/workbook.xml': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="' + NS + '" xmlns:r="' + RN + '"><sheets><sheet name="' + x(nomeAba) + '" sheetId="1" r:id="rId1"/></sheets><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>',
+    'xl/_rels/workbook.xml.rels': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="' + RN + '/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="' + RN + '/styles" Target="styles.xml"/></Relationships>',
+    'xl/styles.xml': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="' + NS + '"><numFmts count="1"><numFmt numFmtId="164" formatCode="0.0"/></numFmts>' +
+      '<fonts count="4"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="14"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><i/><sz val="10"/><color rgb="FF666666"/><name val="Calibri"/></font></fonts>' +
+      '<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDCE6F1"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF2F2F2"/><bgColor indexed="64"/></patternFill></fill></fills>' +
+      '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFBFBFBF"/></left><right style="thin"><color rgb="FFBFBFBF"/></right><top style="thin"><color rgb="FFBFBFBF"/></top><bottom style="thin"><color rgb="FFBFBFBF"/></bottom><diagonal/></border></borders>' +
+      '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="8">' +
+      '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
+      '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>' +
+      '<xf numFmtId="0" fontId="2" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>' +
+      '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"/>' +
+      '<xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/>' +
+      '<xf numFmtId="0" fontId="2" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/>' +
+      '<xf numFmtId="164" fontId="2" fillId="3" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/>' +
+      '<xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1"/>' +
+      '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>',
+    'xl/worksheets/sheet1.xml': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="' + NS + '" xmlns:r="' + RN + '"><sheetViews><sheetView workbookViewId="0" showGridLines="0"><pane ySplit="3" topLeftCell="A4" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>' +
+      larg.map((w, i) => '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + w + '" customWidth="1"/>').join('') + '</cols><sheetData>' + sd + '</sheetData>' +
+      '<pageSetup orientation="landscape" paperSize="9" fitToWidth="1" fitToHeight="0"/></worksheet>'
+  };
+  return zipStore(files);
+}
+function zipStore(files) {
+  const enc = new TextEncoder(), T = [];
+  for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; T[n] = c >>> 0; }
+  const crc = b => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = T[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+  const partes = [], central = []; let off = 0;
+  const hdr = (n) => { const b = new Uint8Array(n); return [b, new DataView(b.buffer)]; };
+  const dt = new Date(), tm = (dt.getHours() << 11) | (dt.getMinutes() << 5) | (dt.getSeconds() >> 1), dd = ((dt.getFullYear() - 1980) << 9) | ((dt.getMonth() + 1) << 5) | dt.getDate();
+  Object.keys(files).forEach(nome => {
+    const nb = enc.encode(nome), db = enc.encode(files[nome]), c = crc(db);
+    const [l, lv] = hdr(30);
+    lv.setUint32(0, 0x04034b50, true); lv.setUint16(4, 20, true); lv.setUint16(6, 0x0800, true); lv.setUint16(8, 0, true);
+    lv.setUint16(10, tm, true); lv.setUint16(12, dd, true); lv.setUint32(14, c, true); lv.setUint32(18, db.length, true); lv.setUint32(22, db.length, true);
+    lv.setUint16(26, nb.length, true); lv.setUint16(28, 0, true);
+    partes.push(l, nb, db);
+    const [g, gv] = hdr(46);
+    gv.setUint32(0, 0x02014b50, true); gv.setUint16(4, 20, true); gv.setUint16(6, 20, true); gv.setUint16(8, 0x0800, true); gv.setUint16(10, 0, true);
+    gv.setUint16(12, tm, true); gv.setUint16(14, dd, true); gv.setUint32(16, c, true); gv.setUint32(20, db.length, true); gv.setUint32(24, db.length, true);
+    gv.setUint16(28, nb.length, true); gv.setUint32(42, off, true);
+    central.push(g, nb);
+    off += 30 + nb.length + db.length;
+  });
+  const tamC = central.reduce((s, b) => s + b.length, 0);
+  const [e, ev] = hdr(22);
+  ev.setUint32(0, 0x06054b50, true); ev.setUint16(8, Object.keys(files).length, true); ev.setUint16(10, Object.keys(files).length, true);
+  ev.setUint32(12, tamC, true); ev.setUint32(16, off, true);
+  const tudo = partes.concat(central, [e]), out = new Uint8Array(off + tamC + 22); let p = 0;
+  tudo.forEach(b => { out.set(b, p); p += b.length; });
+  return out;
+}
+
+function inicioProj(p) {
+  const ds = [p.aprovGerencia, p.projetoConcluido, p.rmEmitida, p.rmGerente, p.rmDiretor, p.rmCeo].map(pd)
+    .concat(D.apontamentos.filter(a => a.projeto === p.codigo && a.d && a.aprovacao !== 'Recusado').map(a => a.d))
+    .concat(p.tarefas.map(t => t.inicioD)).filter(Boolean);
+  return ds.length ? new Date(Math.min(...ds)) : null;
+}
+function fimProj(p) { return pd(p.entrega) || p.termino || null; }
+/* prazo previsto × término real (informado na coluna V ou projetado com o atraso atual) */
+function prazoProj(p) {
+  const prev = fimProj(p), prevFonte = pd(p.entrega) ? 'entrega prevista' : (p.termino ? 'último prazo de tarefa' : '');
+  const out = { prev, prevFonte, real: null, proj: false, atraso: null, mot: [] };
+  const realInf = pd(p.entregaReal);
+  if (realInf) { out.real = realInf; out.mot.push('Entrega real informada na aba Projetos'); }
+  else if (p.tarefas.length && !p.ativo) {
+    const ds = D.apontamentos.filter(a => a.projeto === p.codigo && a.d && a.aprovacao !== 'Recusado').map(a => a.d);
+    out.real = ds.length ? new Date(Math.max(...ds)) : p.termino; out.mot.push('Concluído – data do último apontamento (preencher "Entrega real" para confirmar)');
+  } else if (prev) {
+    out.proj = true;
+    const sl = [];
+    if (p.etapaAtual != null && p.parado > ALERTA_ETAPA_DIAS)
+      sl.push({ d: p.parado - ALERTA_ETAPA_DIAS, t: 'Etapa "' + ETAPAS[p.etapaAtual][1] + '" parada há ' + p.parado + ' d (' + (p.parado - ALERTA_ETAPA_DIAS) + ' d além dos ' + ALERTA_ETAPA_DIAS + ' d previstos por etapa)' });
+    p.tarefas.filter(t => t.aberta && t.prazoD && t.prazoD < D.hojeD).forEach(t =>
+      sl.push({ d: dias(t.prazoD, D.hojeD), t: t.id + ' vencida há ' + dias(t.prazoD, D.hojeD) + ' d' }));
+    p.tarefas.filter(t => t.aberta && t.liberada !== 'SIM' && t.inicioD && t.inicioD < D.hojeD && !(t.prazoD < D.hojeD)).forEach(t =>
+      sl.push({ d: dias(t.inicioD, D.hojeD), t: t.id + ' deveria ter começado em ' + fd(t.inicioD) + ' e está sem material' }));
+    sl.sort((a, b) => b.d - a.d);
+    out.real = addD(prev, sl.length ? sl[0].d : 0);
+    out.mot = sl.map(x => x.t);
+    if (out.real < D.hojeD) { out.real = new Date(D.hojeD); out.mot.unshift('Prazo previsto já passou e o projeto não foi concluído'); }
+  }
+  if (out.prev && out.real) out.atraso = dias(out.prev, out.real);
+  return out;
+}
+/* situação do projeto – mesma regra no Gantt, nos cartões da aba Projetos e nos alertas */
+function situacaoProj(p) {
+  if (p.tarefas.length && !p.ativo) return { k: 'ok', t: 'Concluído', m: [] };
+  const m = [], fim = fimProj(p);
+  if (fim && fim < D.hojeD) m.push({ k: 'late', t: 'Prazo final vencido em ' + fd(fim) });
+  if (p.etapaAtual != null && p.parado > ALERTA_ETAPA_DIAS) m.push({ k: 'late', t: 'Travado: aguardando ' + ETAPAS[p.etapaAtual][1] + ' há ' + p.parado + ' d' });
+  const late = p.tarefas.filter(t => t.farol.k === 'late');
+  if (late.length) m.push({ k: 'late', t: late.length + ' tarefa(s) atrasada(s) ou com horas estouradas' });
+  if (p.previstas && p.real > p.previstas) m.push({ k: 'late', t: 'Horas do projeto estouradas (' + pc(p.real / p.previstas) + ')' });
+  const ped = D.pedidos.filter(x => x.projeto === p.codigo && x.status === 'Atrasado');
+  if (ped.length) m.push({ k: 'warn', t: ped.length + ' pedido(s) de compra atrasado(s)' });
+  const semMat = p.tarefas.filter(t => t.aberta && t.liberada !== 'SIM' && t.dias != null && t.dias <= ALERTA_MATERIAL_DIAS);
+  if (semMat.length) m.push({ k: 'warn', t: semMat.length + ' tarefa(s) sem material com prazo em até ' + ALERTA_MATERIAL_DIAS + ' d' });
+  if (p.etapaAtual != null && !(p.parado > ALERTA_ETAPA_DIAS)) m.push({ k: 'on', t: 'Aguardando ' + ETAPAS[p.etapaAtual][1] + (p.parado != null ? ' há ' + p.parado + ' d' : '') });
+  const k = m.some(x => x.k === 'late') ? 'late' : m.some(x => x.k === 'warn') ? 'warn' : 'on';
+  return { k, t: { late: 'Atrasado / travado', warn: 'Atenção', on: 'Em dia' }[k], m };
+}
+function ganttProjetos() {
+  const L = D.projetos.map(p => {
+    const ini = inicioProj(p), fim = fimProj(p);
+    return { p, ini, fim, semFim: !fim, sit: situacaoProj(p) };
+  }).filter(x => x.ini || x.fim);
+  if (!L.length) return '';
+  L.forEach(x => { x.z = prazoProj(x.p); });
+  L.forEach(x => {
+    if (!x.ini) x.ini = x.fim;
+    if (!x.fim) { const m = addD(x.ini, 30); x.fim = D.hojeD > m ? D.hojeD : m; }
+    if (x.fim < x.ini) { x.invertido = true; x.ini = x.fim; }
+  });
+  L.sort((a, b) => a.ini - b.ini || a.fim - b.fim);
+  let ini = new Date(Math.min(D.hojeD, ...L.map(x => x.ini))), fim = new Date(Math.max(D.hojeD, ...L.map(x => x.fim), ...L.filter(x => x.z.real).map(x => x.z.real)));
+  ini = new Date(ini.getFullYear(), ini.getMonth(), 1); fim = new Date(fim.getFullYear(), fim.getMonth() + 1, 0);
+  const tot = dias(ini, fim) + 1, x = d => (dias(ini, d) / tot * 100).toFixed(2) + '%';
+  let marcas = '';
+  for (let m = new Date(ini); m <= fim; m = new Date(m.getFullYear(), m.getMonth() + 1, 1))
+    marcas += '<div class="g-mes" style="left:' + x(m) + '">' + ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'][m.getMonth()] + '/' + String(m.getFullYear()).slice(-2) + '</div>';
+  const COR = { ok: 'var(--ok)', late: 'var(--late)', warn: 'var(--warn)', on: 'var(--azul)' };
+  let h = '<div class="card"><h2>Linha do tempo dos projetos</h2>' +
+    '<div class="leg"><span><i style="background:var(--azul)"></i>Em dia</span><span><i style="background:var(--warn)"></i>Atenção (pedido atrasado, tarefa sem material)</span><span><i style="background:var(--late)"></i>Atrasado / travado (prazo vencido, etapa parada &gt; ' + ALERTA_ETAPA_DIAS + ' d, tarefa atrasada)</span><span><i style="background:var(--ok)"></i>Concluído</span><span><i style="background:repeating-linear-gradient(45deg,#9aa5b1 0 4px,#d5dae1 4px 8px)"></i>Sem data de término</span><span><i style="background:repeating-linear-gradient(45deg,var(--late) 0 3px,#f6c9c9 3px 6px)"></i>Atraso (término real/projetado além do previsto)</span><span>Parte escura = % das horas consumidas · linha vermelha = hoje</span></div>';
+  h += '<div class="gantt"><div class="g-row" style="height:20px"><div class="g-lab"></div><div class="g-area">' + marcas + '</div></div>';
+  L.forEach(o => {
+    const p = o.p, cor = COR[o.sit.k];
+    const fundo = o.semFim ? 'repeating-linear-gradient(45deg,#9aa5b1 0 4px,#d5dae1 4px 8px)' : cor;
+    const w = ((dias(o.ini, o.fim) + 1) / tot * 100).toFixed(2) + '%', cons = p.previstas ? Math.min(p.real / p.previstas, 1) : 0;
+    const mot = o.sit.m.filter(z => z.k !== 'on').map(z => z.t).concat(o.invertido ? ['Entrega prevista anterior ao início registrado – conferir coluna T'] : []);
+    const tit = p.codigo + ' – ' + p.nome + ' · início ' + fd(o.ini) + ' · ' + (o.semFim ? 'sem data de término' : 'término ' + fd(o.fim) + (pd(p.entrega) ? ' (entrega prevista)' : ' (último prazo de tarefa)')) +
+      ' · ' + fh(p.real, 1) + ' / ' + fh(p.previstas) + ' h' + (o.sit.m.length ? ' · ' + o.sit.m.map(z => z.t).join(' · ') : '');
+    h += '<div class="g-row" style="height:40px"><div class="g-lab" title="' + esc(tit) + '"><div><b>' + esc(p.codigo) + '</b> <span class="muted">' + fd(o.ini).slice(0, 5) + ' → ' + (o.semFim ? '?' : fd(o.fim).slice(0, 5) + '/' + String(o.fim.getFullYear()).slice(2)) + '</span></div>' +
+      '<div style="font-size:11px;overflow:hidden;text-overflow:ellipsis;color:' + (o.sit.k === 'on' || o.sit.k === 'ok' ? 'var(--cinza)' : cor) + '">' + esc(mot[0] || o.sit.t) + (mot.length > 1 ? ' (+' + (mot.length - 1) + ')' : '') + '</div></div><div class="g-area">' +
+      '<div class="g-hoje" style="left:' + x(D.hojeD) + '"></div>' +
+      '<div class="g-bar" style="top:12px;height:16px;left:' + x(o.ini) + ';width:' + w + ';background:' + fundo + ';opacity:.45" title="' + esc(tit) + '"></div>' +
+      '<div class="g-bar" style="top:12px;height:16px;left:' + x(o.ini) + ';width:calc(' + w + ' * ' + cons.toFixed(3) + ');background:' + cor + '" title="' + esc(tit) + '"></div>' +
+      (!o.semFim && o.z.atraso > 0 ? '<div class="g-bar" style="top:12px;height:16px;left:' + x(addD(o.fim, 1)) + ';width:' + (o.z.atraso / tot * 100).toFixed(2) + '%;background:repeating-linear-gradient(45deg,var(--late) 0 4px,#f6c9c9 4px 8px)" title="Atraso ' + (o.z.proj ? 'projetado' : 'real') + ': +' + o.z.atraso + ' d → ' + fd(o.z.real) + ' · ' + esc(o.z.mot.join(' · ')) + '"></div>' : '') + '</div></div>';
+  });
+  const hoje = L.filter(o => o.p.ativo && o.ini <= D.hojeD && D.hojeD <= o.fim).length;
+  return h + '</div><div class="muted" style="margin-top:8px">Início = primeira data registrada (aprovação, RM, apontamento ou início estimado da 1ª tarefa). Término = "Entrega prevista" (aba Projetos, coluna T) ou, se vazia, o último prazo das tarefas. ' +
+    hoje + ' projeto(s) em andamento hoje. Passe o mouse na barra para ver todos os motivos.</div></div>';
+}
+
+function telaProjetos() {
+  let h = ganttProjetos();
+  D.projetos.forEach(p => {
+    const sit = situacaoProj(p);
+    h += '<div class="card"><h2>' + esc(p.codigo) + ' – ' + esc(p.nome) + (p.cliente ? ' <span class="muted">(' + esc(p.cliente) + ')</span>' : '') + ' ' + tag(sit.k, sit.t) + '</h2>';
+    if (sit.m.length) h += '<div style="font-size:12.5px;margin:-4px 0 6px">' + sit.m.map(z => '<span style="color:var(--' + (z.k === 'on' ? 'cinza' : z.k) + ');margin-right:14px">● ' + esc(z.t) + '</span>').join('') + '</div>';
+    h += '<div class="pipe">';
+    let achouFeito = false;
+    for (let i = ETAPAS.length - 1; i >= 0; i--) if (pd(p[ETAPAS[i][0]])) { achouFeito = i; break; }
+    ETAPAS.forEach((e, i) => {
+      const dt = p[e[0]];
+      let cls = '', sub = dt;
+      if (dt) cls = 'feito';
+      else if (i === p.etapaAtual) { cls = 'atual' + (p.parado > ALERTA_ETAPA_DIAS ? ' parado' : ''); sub = 'aguardando' + (p.parado != null ? ' há ' + p.parado + ' d' : ''); }
+      else if (achouFeito !== false && i < achouFeito) { cls = 'ni'; sub = 'data não informada'; }
+      else sub = '—';
+      h += '<div class="et '+cls+'"><b>'+esc(e[1])+'</b>'+esc(sub)+'</div>';
+    });
+    const exec = p.tarefas.length ? p.concluidas + '/' + p.tarefas.length + ' tarefas' : 'sem tarefas';
+    h += '<div class="et '+(p.tarefas.length && p.concluidas === p.tarefas.length ? 'feito' : (p.etapaAtual == null ? 'atual' : ''))+'"><b>Execução</b>'+exec+'</div></div>';
+    const c = p.previstas ? p.real / p.previstas : 0;
+    h += '<div class="grid kpis">' + kpi('Horas previstas (projeto)', fh(p.previstas), 'detalhadas em tarefas: ' + fh(p.planejadas) + ' h') +
+      kpi('Horas realizadas', fh(p.real,1), pc(c) + ' do previsto · retrabalho ' + fh(p.retr,1) + ' h · não planejada ' + fh(p.hAvulsa,1) + ' h') +
+      kpi('Saldo', fh(p.previstas - p.real), 'h') +
+      kpi('Tarefas atrasadas', p.atrasadas, '', p.atrasadas ? 'late' : 'ok') +
+      kpi('Término previsto', fimProj(p) ? fd(fimProj(p)) : '–', pd(p.entrega) ? 'entrega prevista (aba Projetos)' + (p.termino && p.termino > pd(p.entrega) ? ' · última tarefa ' + fd(p.termino) + '!' : '') : 'último prazo das tarefas', fimProj(p) && fimProj(p) < D.hojeD && p.ativo ? 'late' : (pd(p.entrega) && p.termino && p.termino > pd(p.entrega) ? 'warn' : '')) +
+      (() => { const z = prazoProj(p);
+        if (!z.real) return kpi('Término real', '–', 'sem prazo previsto para comparar');
+        const sub = (z.proj ? 'projeção · ' : 'real · ') + (z.atraso > 0 ? '<b style="color:var(--late)">+' + z.atraso + ' d de atraso</b>' : z.atraso < 0 ? (-z.atraso) + ' d antes do previsto' : 'no prazo') +
+          (z.mot.length ? '<br>' + esc(z.mot[0]) + (z.mot.length > 1 ? ' (+' + (z.mot.length - 1) + ')' : '') : '');
+        return kpi('Término real' + (z.proj ? ' (projetado)' : ''), fd(z.real), sub, z.atraso > 0 ? 'late' : 'ok'); })() + '</div>';
+    if (p.obs) h += '<div class="muted" style="font-size:13px;color:var(--txt);background:#fafbfc;border:1px solid var(--borda);border-radius:6px;padding:8px 10px"><b>Situação:</b> ' + esc(p.obs) + '</div>';
+    // pedidos de compra
+    const pp = D.pedidos.filter(x => x.projeto === p.codigo);
+    if (pp.length) {
+      const orc = pp.reduce((s,x) => s + x.orcado, 0), real = pp.filter(x => x.valorPc).reduce((s,x) => s + x.valorPc, 0),
+            orcComPc = pp.filter(x => x.valorPc).reduce((s,x) => s + x.orcado, 0);
+      h += '<h3>Pedidos de compra <span class="muted">(' + pp.length + ' · orçado R$ ' + fh(orc,2) + ' · com PC: real R$ ' + fh(real,2) + ' × orçado R$ ' + fh(orcComPc,2) + ')</span></h3>';
+      if (CEL()) h += pp.map(x => '<div class="mc"><div class="top"><div><b>'+esc(x.fornecedor)+'</b> · '+esc(x.material)+'<div class="muted">'+esc(x.descricao)+'</div></div>'+tag(x.k, x.status + (x.atraso ? ' ' + x.atraso + ' d' : ''))+'</div>' +
+        '<div class="meta"><span>SC '+esc(x.sc||'–')+'</span><span>PC '+esc(x.pc||'–')+'</span><span>Orç. R$ '+fh(x.orcado,2)+'</span>'+(x.valorPc ? '<span>Real R$ '+fh(x.valorPc,2)+'</span>' : '')+(x.previsao ? '<span>Entrega '+esc(x.previsao)+'</span>' : '')+'</div></div>').join('');
+      else h += '<table><tr><th>Fornecedor</th><th>Descrição</th><th>Material</th><th>SC</th><th>PC</th><th class="n">Orçado</th><th class="n">Real (PC)</th><th>Aprovação</th><th>Previsão</th><th>Situação</th></tr>' +
+        pp.map(x => '<tr><td><b>'+esc(x.fornecedor)+'</b></td><td>'+esc(x.descricao)+'</td><td>'+esc(x.material)+'</td><td>'+esc(x.sc)+'</td><td>'+esc(x.pc)+'</td><td class="n">'+(x.orcado ? fh(x.orcado,2) : '–')+'</td><td class="n">'+(x.valorPc ? fh(x.valorPc,2) : '–')+
+          '</td><td>'+esc(x.aprovacao)+'</td><td>'+esc(x.entregue ? 'entregue ' + x.entregue : x.previsao)+'</td><td>'+tag(x.k, x.status + (x.atraso ? ' ' + x.atraso + ' d' : ''))+'</td></tr>').join('') + '</table>';
+    }
+    // horas por atividade
+    const porAt = {};
+    p.tarefas.forEach(t => { const k = t.ativNome; porAt[k] = porAt[k] || {prev:0, real:0}; porAt[k].prev += t.previstas; porAt[k].real += t.realizadas; });
+    h += '<h3>Horas por atividade</h3><table><tr><th>Atividade</th><th class="n">Previstas</th><th class="n">Realizadas</th><th style="width:30%">Consumo</th></tr>' +
+      Object.entries(porAt).map(([k,v]) => '<tr><td>'+esc(k)+'</td><td class="n">'+fh(v.prev)+'</td><td class="n">'+fh(v.real,1)+'</td><td>'+barraConsumo(v.prev ? v.real/v.prev : 0)+'</td></tr>').join('') + '</table>';
+    if (p.avulsas.length) {
+      h += '<h3>Atividades não planejadas <span class="muted">(' + fh(p.hAvulsa,1) + ' h fora das tarefas – avaliar criar tarefa)</span></h3><div class="tw"><table><tr><th>Data</th><th>Funcionário</th><th>Atividade</th><th class="n">Horas</th><th>Tipo</th><th>O que foi feito</th><th>Aprovação</th></tr>' +
+        p.avulsas.slice().sort((a,b) => b.d - a.d).map(a => '<tr><td>'+esc(a.data)+'</td><td>'+esc(a.nome)+'</td><td>'+esc((D.ativ[a.atividade]||{}).nome||a.atividade)+'</td><td class="n">'+fh(a.horas,1)+'</td><td>'+esc(a.tipo)+'</td><td>'+esc([a.motivo, a.obs].filter(Boolean).join(' – '))+'</td><td>'+
+          (a.aprovacao === 'Aprovado' ? tag('ok','Aprovado') : a.aprovacao === 'Recusado' ? tag('late','Recusado') : tag('warn','Pendente'))+'</td></tr>').join('') + '</table></div>';
+    }
+    h += '</div>';
+  });
+  return h || '<div class="card">Nenhum projeto cadastrado.</div>';
+}
+
+function telaTarefas() {
+  const f = SEL;
+  const proj = [...new Set(D.tarefas.map(t => t.projeto))];
+  const opt = (id, arr, lab) => '<select id="'+id+'" onchange="SEL.'+id+'=this.value;render()"><option value="">'+lab+'</option>' +
+    arr.map(a => '<option value="'+esc(a[0])+'"'+(f[id] === a[0] ? ' selected' : '')+'>'+esc(a[1])+'</option>').join('') + '</select>';
+  let h = '<div class="card"><div class="filtros">' +
+    opt('fp', proj.map(p => [p,p]), 'Todos os projetos') +
+    opt('fr', D.funcionarios.map(x => [x.usuario, x.nome]), 'Todos os responsáveis') +
+    opt('fs', [['abertas','Em aberto'],['late','Atrasadas'],['block','Aguardando material'],['warn','Atenção'],['ok','Concluídas'],['todas','Todas']], 'Em aberto') +
+    opt('fv', [['lista','Lista'],['gantt','Linha do tempo']], 'Lista') + '</div>';
+  let ts = D.tarefas.filter(t => (!f.fp || t.projeto === f.fp) && (!f.fr || t.responsavel === f.fr));
+  const st = f.fs || 'abertas';
+  if (st === 'abertas') ts = ts.filter(t => t.aberta);
+  else if (st !== 'todas') ts = ts.filter(t => t.farol.k === st);
+  ts.sort((a,b) => (a.prazoD || 0) - (b.prazoD || 0));
+  if (!ts.length) return h + '<div class="muted">Nenhuma tarefa com esses filtros.</div></div>';
+  if (f.fv === 'gantt') return h + gantt(ts) + '</div>';
+  if (CEL()) return h + ts.map(t => '<div class="mc"><div class="top"><div><b>'+esc(t.id)+'</b> · '+esc(t.ativNome)+'<div class="muted">'+esc(t.descricao)+'</div></div>'+tag(t.farol.k, t.farol.t)+'</div>' +
+    '<div class="meta"><span>👤 '+esc(nomeU(t.responsavel))+'</span><span>📅 '+esc(t.prazo)+(t.dias == null ? '' : ' ('+t.dias+' d)')+'</span><span>⏱ '+fh(t.realizadas,1)+' / '+fh(t.previstas)+' h</span><span>% concl. '+(t.pct == null ? '–' : t.pct+'%')+'</span></div>' +
+    barraConsumo(t.consumo)+'</div>').join('') + '</div>';
+  h += '<div class="tw"><table><tr><th>ID</th><th>Projeto</th><th>Atividade / descrição</th><th>Responsável</th><th>Prazo</th><th class="n">Dias</th><th class="n">Prev.</th><th class="n">Real.</th><th style="width:110px">Consumo</th><th class="n">% concl.</th><th>Situação</th></tr>';
+  ts.forEach(t => {
+    h += '<tr><td><b>'+esc(t.id)+'</b></td><td>'+esc(t.projeto)+'</td><td>'+esc(t.ativNome)+'<div class="muted">'+esc(t.descricao)+'</div></td><td>'+esc(nomeU(t.responsavel))+
+      '</td><td>'+esc(t.prazo)+'</td><td class="n">'+(t.dias == null ? '' : t.dias)+'</td><td class="n">'+fh(t.previstas)+'</td><td class="n">'+fh(t.realizadas,1)+
+      '</td><td>'+barraConsumo(t.consumo)+'</td><td class="n">'+(t.pct == null ? '–' : t.pct + '%')+'</td><td>'+tag(t.farol.k, t.farol.t)+'</td></tr>';
+  });
+  return h + '</table></div><div class="muted" style="margin-top:8px">% concluído = último valor informado pelo funcionário no apontamento. "Risco de estouro" = consumo de horas maior que o % concluído + ' + ALERTA_DESVIO_PCT + ' pontos.</div></div>';
+}
+
+function gantt(ts) {
+  ts = ts.filter(t => t.prazoD);
+  let ini = ts.reduce((m,t) => !m || t.inicioD < m ? t.inicioD : m, null), fim = ts.reduce((m,t) => !m || t.prazoD > m ? t.prazoD : m, null);
+  if (D.hojeD < ini) ini = D.hojeD; if (D.hojeD > fim) fim = D.hojeD;
+  ini = new Date(ini.getFullYear(), ini.getMonth(), 1); fim = new Date(fim.getFullYear(), fim.getMonth()+1, 0);
+  const tot = dias(ini, fim) + 1, x = d => (dias(ini, d) / tot * 100).toFixed(2) + '%';
+  let marcas = '';
+  for (let m = new Date(ini); m <= fim; m = new Date(m.getFullYear(), m.getMonth()+1, 1))
+    marcas += '<div class="g-mes" style="left:'+x(m)+'">'+['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'][m.getMonth()]+'/'+String(m.getFullYear()).slice(-2)+'</div>';
+  const cor = { late:'var(--late)', warn:'var(--warn)', block:'var(--block)', ok:'var(--ok)', on:'var(--azul)', canc:'#bbb' };
+  let h = '<div class="leg"><span><i style="background:var(--azul)"></i>No prazo</span><span><i style="background:var(--warn)"></i>Atenção</span><span><i style="background:var(--late)"></i>Atrasada</span><span><i style="background:var(--block)"></i>Aguardando material</span><span><i style="background:var(--ok)"></i>Concluída</span><span>Linha vermelha = hoje</span></div>';
+  h += '<div class="gantt"><div class="g-row" style="height:20px"><div class="g-lab"></div><div class="g-area">'+marcas+'</div></div>';
+  ts.forEach(t => {
+    const w = ((dias(t.inicioD, t.prazoD) + 1) / tot * 100).toFixed(2) + '%';
+    h += '<div class="g-row"><div class="g-lab" title="'+esc(t.descricao)+'"><b>'+esc(t.id)+'</b> '+esc(nomeU(t.responsavel))+' · '+esc(t.ativNome)+'</div><div class="g-area">'+
+      '<div class="g-hoje" style="left:'+x(D.hojeD)+'"></div>' +
+      '<div class="g-bar" style="left:'+x(t.inicioD)+';width:'+w+';background:'+cor[t.farol.k]+'" title="'+esc(t.id)+' · início estimado '+fd(t.inicioD)+' · prazo '+t.prazo+' · '+fh(t.previstas)+' h"></div></div></div>';
+  });
+  return h + '</div><div class="muted" style="margin-top:8px">Início estimado = prazo menos a duração calculada pelas horas previstas (8,5 h por dia útil). A planilha não tem data de início das tarefas.</div>';
+}
+
+function telaEquipe() {
+  const P = periodo(), ap = apPeriodo(P);
+  let h = '<div class="card"><h2>Ocupação – ' + P.nome + '</h2>' + (CEL() ? '' : '<div class="tw"><table><tr><th>Funcionário</th><th class="n">Capacidade até hoje</th><th class="n">Apontado</th><th class="n">Produtiva</th><th class="n">Retrabalho</th><th class="n">Indireta</th><th class="n">Ocupação</th><th style="width:22%"></th><th class="n">Carteira (saldo)</th><th>Próximo prazo</th></tr>');
+  D.funcionarios.forEach(f => {
+    const a = ap.filter(x => x.usuario === f.usuario);
+    const prod = a.filter(x => x.tipo === 'Produtiva').reduce((s,x)=>s+x.horas,0), retr = a.filter(x => x.tipo === 'Retrabalho').reduce((s,x)=>s+x.horas,0),
+          ind = a.filter(x => x.ind).reduce((s,x)=>s+x.horas,0);
+    const cap = P.ate ? capPeriodo(f, P.ini, P.ate) : 0;
+    const cart = D.tarefas.filter(t => t.responsavel === f.usuario && t.aberta);
+    const saldo = cart.reduce((s,t) => s + Math.max(t.previstas - t.realizadas, 0), 0);
+    const prox = cart.filter(t => t.prazoD).sort((x,y) => x.prazoD - y.prazoD)[0];
+    if (CEL()) { h += '<div class="mc"><div class="top"><div><b>'+esc(f.nome)+'</b><div class="muted">'+esc(f.setor)+'</div></div><div style="font-size:20px;font-weight:600">'+pc(cap ? (prod+retr)/cap : NaN)+'</div></div>' +
+      barraHoras(prod, retr, ind, cap) + '<div class="meta"><span>Apontado '+fh(prod+retr+ind,1)+' de '+fh(cap,1)+' h</span><span>Prod. '+fh(prod,1)+'</span><span>Retrab. '+fh(retr,1)+'</span><span>Ind. '+fh(ind,1)+'</span></div>' +
+      '<div class="meta"><span>Carteira '+fh(saldo)+' h (≈ '+fh(saldo/8.4,1)+' dias, '+cart.length+' tarefas)</span>'+(prox ? '<span>Próx. prazo '+esc(prox.prazo)+' '+esc(prox.id)+'</span>' : '')+'</div></div>'; return; }
+    h += '<tr><td><b>'+esc(f.nome)+'</b><div class="muted">'+esc(f.setor)+'</div></td><td class="n">'+fh(cap,1)+'</td><td class="n">'+fh(prod+retr+ind,1)+'</td><td class="n">'+fh(prod,1)+
+      '</td><td class="n">'+fh(retr,1)+'</td><td class="n">'+fh(ind,1)+'</td><td class="n">'+pc(cap ? (prod+retr)/cap : NaN)+'</td><td>'+barraHoras(prod, retr, ind, cap)+
+      '</td><td class="n">'+fh(saldo)+' h<div class="muted">≈ '+fh(saldo/8.4,1)+' dias · '+cart.length+' tarefas</div></td><td>'+(prox ? esc(prox.prazo)+'<div class="muted">'+esc(prox.id)+' '+tag(prox.farol.k, prox.farol.t)+'</div>' : '<span class="muted">–</span>')+'</td></tr>';
+  });
+  h += (CEL() ? '' : '</table></div>') + '<div class="leg"><span><i class="b-prod"></i>Produtiva</span><span><i class="b-retr"></i>Retrabalho</span><span><i class="b-ind"></i>Indireta</span><span>Barra inteira = capacidade pela escala ADM 1 (sem feriados)</span></div>' +
+    '<div class="muted">Ocupação = horas em projeto (produtiva + retrabalho) ÷ capacidade até hoje. Carteira = horas previstas restantes das tarefas em aberto.</div></div>';
+  // mapa de apontamento dos últimos dias úteis
+  const ds = []; let d = new Date(D.hojeD);
+  while (ds.length < (CEL() ? 8 : 15)) { if (d.getDay() !== 0 && d.getDay() !== 6) ds.unshift(new Date(d)); d = addD(d, -1); }
+  h += '<div class="card"><h2>Mapa de apontamento – últimos ' + ds.length + ' dias úteis</h2><div class="tw"><table class="mapa"><tr><th>Funcionário</th>' + ds.map(x => '<th class="n">'+('0'+x.getDate()).slice(-2)+'/'+('0'+(x.getMonth()+1)).slice(-2)+'</th>').join('') + '</tr>';
+  D.funcionarios.forEach(f => {
+    h += '<tr><td style="text-align:left"><b>'+esc(f.nome)+'</b></td>';
+    ds.forEach(x => {
+      const cap = capDia(f, x), hh = D.apontamentos.filter(a => a.usuario === f.usuario && +a.d === +x && a.aprovacao !== 'Recusado').reduce((s,a)=>s+a.horas,0);
+      const c = !cap ? 'c-folga' : (hh >= cap*0.95 ? 'c-ok' : (hh > 0 ? 'c-parc' : (+x === +D.hojeD ? '' : 'c-zero')));
+      h += '<td class="'+c+'" title="'+fh(hh,1)+' de '+fh(cap,1)+' h">'+(hh ? fh(hh,1) : '')+'</td>';
+    });
+    h += '</tr>';
+  });
+  h += '</table></div><div class="leg"><span><i style="background:#e3f1e4"></i>Jornada completa</span><span><i style="background:#fff0dc"></i>Parcial</span><span><i style="background:#fde4e4"></i>Sem apontamento</span></div></div>';
+  // carteira por funcionário
+  h += '<div class="card"><h2>Tarefas em aberto por funcionário</h2>';
+  D.funcionarios.forEach(f => {
+    const cart = D.tarefas.filter(t => t.responsavel === f.usuario && t.aberta).sort((x,y) => (x.prazoD||0) - (y.prazoD||0));
+    h += '<h3>'+esc(f.nome)+' <span class="muted">('+cart.length+')</span></h3>' + (cart.length ? '<table>' + cart.map(t =>
+      '<tr><td style="width:70px"><b>'+esc(t.id)+'</b></td><td>'+esc(t.descricao)+'</td><td style="width:90px">'+esc(t.prazo)+'</td><td class="n" style="width:110px">'+fh(t.realizadas,1)+' / '+fh(t.previstas)+' h</td><td style="width:150px">'+tag(t.farol.k, t.farol.t)+'</td></tr>').join('') + '</table>'
+      : '<div class="muted">Nenhuma tarefa em aberto.</div>');
+  });
+  return h + '</div>';
+}
+
+function telaApont() {
+  const P = periodo(), f = SEL, gestor = D.usuario.perfil === 'Gestor';
+  let ap = apPeriodo(P, true).filter(a => (!f.af || a.usuario === f.af) && (!f.ap || a.projeto === f.ap));
+  const sa = f.as || 'pend';
+  const lista = ap.filter(a => sa === 'todos' ? true : sa === 'pend' ? !a.aprovacao : a.aprovacao === sa)
+    .sort((a,b) => a.d - b.d || a.nome.localeCompare(b.nome) || hm(a.ini) - hm(b.ini));
+  const opt = (id, arr, lab, def) => '<select id="'+id+'" onchange="SEL.'+id+'=this.value;render()">' + (lab ? '<option value="">'+lab+'</option>' : '') +
+    arr.map(a => '<option value="'+esc(a[0])+'"'+((f[id] || def) === a[0] ? ' selected' : '')+'>'+esc(a[1])+'</option>').join('') + '</select>';
+  let h = '<div class="card"><h2>Apontamentos – ' + P.nome + '</h2><div class="filtros">' +
+    opt('af', D.funcionarios.map(x => [x.usuario, x.nome]), 'Todos os funcionários') +
+    opt('ap', [...new Set(D.apontamentos.map(a => a.projeto))].map(p => [p,p]), 'Todos os projetos') +
+    opt('as', [['pend','Aguardando aprovação'],['Aprovado','Aprovados'],['Recusado','Recusados'],['todos','Todos']], '', 'pend') +
+    (gestor ? '<span class="esp" style="flex:1"></span><button class="btn" id="bAprov" disabled onclick="decide(\'Aprovado\')">Aprovar selecionados</button>' +
+      '<button class="btn red" id="bRecus" disabled onclick="decide(\'Recusado\')">Recusar</button><button class="btn sec" id="bLimpa" disabled onclick="decide(\'\')">Voltar p/ pendente</button>' : '<span class="muted">Perfil de consulta: aprovação só pelo gestor.</span>') + '</div>';
+  if (!lista.length) h += '<div class="muted">Nenhum apontamento com esses filtros.</div>';
+  else if (CEL()) {
+    if (gestor) h += '<label class="muted" style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><input type="checkbox" id="ckAll" style="width:20px;height:20px"> Selecionar todos</label>';
+    lista.forEach(a => {
+      const st = a.aprovacao === 'Aprovado' ? tag('ok','Aprovado') : a.aprovacao === 'Recusado' ? tag('late','Recusado') : tag('warn','Pendente');
+      h += '<div class="mc"><label>' + (gestor ? '<input type="checkbox" class="ck" data-l="'+a.linha+'" data-r="'+esc(a.registro)+'">' : '') +
+        '<div style="flex:1"><div class="top"><div><b>'+esc(a.nome)+'</b> · '+esc(a.data)+'</div>'+st+'</div>' +
+        '<div>'+esc(a.tarefaTxt)+' · '+esc((D.ativ[a.atividade]||{}).nome||a.atividade)+'</div>' +
+        '<div class="meta"><span>'+esc(a.ini)+'–'+esc(a.fim)+' ('+fh(a.horas,1)+' h)</span><span>'+esc(a.tipo)+'</span>'+(a.pct !== '' ? '<span>'+esc(a.pct)+'%</span>' : '')+'<span>'+esc(a.projeto)+'</span></div>' +
+        ([a.motivo, a.obs].filter(Boolean).length ? '<div class="muted" style="margin-top:4px">'+esc([a.motivo, a.obs].filter(Boolean).join(' – '))+'</div>' : '') + '</div></label></div>';
+    });
+    h += '<div class="muted" style="margin-top:6px">' + lista.length + ' apontamento(s) · ' + fh(lista.reduce((s,a)=>s+a.horas,0),1) + ' h</div>';
+  } else {
+    h += '<div class="tw"><table><tr>' + (gestor ? '<th><input type="checkbox" id="ckAll"></th>' : '') + '<th>Data</th><th>Funcionário</th><th>Tarefa</th><th>Projeto</th><th>Atividade</th><th>Início</th><th>Fim</th><th class="n">Horas</th><th>Tipo</th><th>Motivo / obs.</th><th class="n">%</th><th>Aprovação</th></tr>';
+    lista.forEach(a => {
+      h += '<tr>' + (gestor ? '<td><input type="checkbox" class="ck" data-l="'+a.linha+'" data-r="'+esc(a.registro)+'"></td>' : '') +
+        '<td>'+esc(a.data)+'</td><td>'+esc(a.nome)+'</td><td>'+esc(a.tarefaTxt)+'</td><td>'+esc(a.projeto)+'</td><td>'+esc((D.ativ[a.atividade]||{}).nome||a.atividade)+'</td><td>'+esc(a.ini)+'</td><td>'+esc(a.fim)+
+        '</td><td class="n">'+fh(a.horas,1)+'</td><td>'+esc(a.tipo)+'</td><td>'+esc([a.motivo, a.obs].filter(Boolean).join(' – '))+'</td><td class="n">'+esc(a.pct)+'</td><td>'+
+        (a.aprovacao === 'Aprovado' ? tag('ok','Aprovado') : a.aprovacao === 'Recusado' ? tag('late','Recusado') : tag('warn','Pendente'))+'</td></tr>';
+    });
+    h += '</table></div><div class="muted" style="margin-top:6px">' + lista.length + ' apontamento(s) · ' + fh(lista.reduce((s,a)=>s+a.horas,0),1) + ' h</div>';
+  }
+  h += '</div>';
+  // consolidação para Custos
+  const base = apPeriodo(P, true);
+  const porProj = {};
+  base.forEach(a => {
+    const k = a.projeto || '—'; porProj[k] = porProj[k] || { ap:0, pend:0, rec:0, func:{} };
+    const o = porProj[k];
+    if (a.aprovacao === 'Aprovado') { o.ap += a.horas; o.func[a.nome] = (o.func[a.nome] || 0) + a.horas; }
+    else if (a.aprovacao === 'Recusado') o.rec += a.horas; else o.pend += a.horas;
+  });
+  const linhas = Object.entries(porProj).sort((a,b) => a[0].localeCompare(b[0]));
+  h += '<div class="card"><h2>Consolidação para Custos – ' + P.nome + '</h2>';
+  if (!linhas.length) h += '<div class="muted">Sem apontamentos no período.</div>';
+  else {
+    h += '<table><tr><th>Projeto</th><th class="n">Aprovadas (h)</th><th class="n">Pendentes (h)</th><th class="n">Recusadas (h)</th><th>Por funcionário (aprovadas)</th></tr>' +
+      linhas.map(([k,o]) => '<tr><td><b>'+esc(k)+'</b></td><td class="n">'+fh(o.ap,1)+'</td><td class="n">'+fh(o.pend,1)+'</td><td class="n">'+fh(o.rec,1)+'</td><td>'+
+        Object.entries(o.func).map(([n,v]) => esc(n)+': '+fh(v,1)+' h').join(' · ')+'</td></tr>').join('') + '</table>';
+    const pendT = linhas.reduce((s,[,o]) => s + o.pend, 0);
+    if (pendT) h += '<div style="margin-top:8px">'+tag('warn', 'Há ' + fh(pendT,1) + ' h pendentes de aprovação: aprove antes de enviar a Custos.')+'</div>';
+    h += '<div class="filtros" style="margin-top:12px"><button class="btn sec" onclick="copiaCustos()">Copiar tabela (colar no e-mail ou Excel)</button></div><textarea class="copia" id="txCustos" style="display:none" readonly></textarea>';
+  }
+  return h + '<div class="muted">Somente horas aprovadas entram no envio. INDIRETA = horas não apropriadas a projeto (absorvidas pelo setor).</div></div>';
+}
+
+function ligaApont() {
+  const all = $('#ckAll'), cks = () => [...document.querySelectorAll('.ck')];
+  const upd = () => { const n = cks().filter(c => c.checked).length; ['#bAprov','#bRecus','#bLimpa'].forEach(s => { if ($(s)) $(s).disabled = !n; }); };
+  if (all) all.onchange = () => { cks().forEach(c => c.checked = all.checked); upd(); };
+  cks().forEach(c => c.onchange = upd);
+}
+function decide(dec) {
+  const itens = [...document.querySelectorAll('.ck')].filter(c => c.checked).map(c => ({ linha: Number(c.dataset.l), registro: c.dataset.r }));
+  if (!itens.length) return;
+  const txt = dec === 'Aprovado' ? 'Aprovar' : dec === 'Recusado' ? 'Recusar' : 'Voltar para pendente';
+  if (!confirm(txt + ' ' + itens.length + ' apontamento(s)?')) return;
+  chama('aprovarApontamentos', [TOKEN, itens, dec], recebe);
+}
+function copiaCustos() {
+  const P = periodo(), base = apPeriodo(P).filter(a => a.aprovacao === 'Aprovado');
+  const m = {};
+  base.forEach(a => { const k = (a.aus ? 'AUSÊNCIA' : a.projeto) +'\t' + a.nome; m[k] = (m[k] || 0) + a.horas; });
+  let tx = 'Período\tProjeto\tFuncionário\tHoras aprovadas\n';
+  Object.keys(m).sort().forEach(k => tx += P.nome + '\t' + k + '\t' + fh(m[k],1) + '\n');
+  const ta = $('#txCustos'); ta.style.display = 'block'; ta.value = tx; ta.select();
+  let ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
+  alert(ok ? 'Tabela copiada. Cole no e-mail para Custos ou no Excel.' : 'Selecione o texto da caixa e copie (Ctrl+C).');
+}
+</script>
+</body>
+</html>
