@@ -291,10 +291,11 @@ function chama(fn, args, ok) {
 }
 
 /* ---------------- login ---------------- */
-function mostraLogin() { TOKEN = null; $('#telaApp').style.display = 'none'; $('#telaLogin').style.display = 'block'; $('#ls').value = ''; }
+function guardaTok(t) { try { if (t) sessionStorage.setItem('gesTok', t); else sessionStorage.removeItem('gesTok'); } catch (e) {} }
+function mostraLogin() { TOKEN = null; guardaTok(null); $('#telaApp').style.display = 'none'; $('#telaLogin').style.display = 'block'; $('#ls').value = ''; }
 function entrar() {
   $('#lerro').textContent = ''; $('#bEntrar').disabled = true;
-  google.script.run.withSuccessHandler(r => { $('#bEntrar').disabled = false; TOKEN = r.token; recebe(r.dados);
+  google.script.run.withSuccessHandler(r => { $('#bEntrar').disabled = false; TOKEN = r.token; guardaTok(TOKEN); recebe(r.dados);
       $('#telaLogin').style.display = 'none'; $('#telaApp').style.display = 'flex'; })
     .withFailureHandler(e => { $('#bEntrar').disabled = false; $('#lerro').textContent = e.message; })
     .loginGestor($('#lu').value, $('#ls').value);
@@ -303,6 +304,16 @@ $('#ls').addEventListener('keydown', e => { if (e.key === 'Enter') entrar(); });
 function sairApp() { if (TOKEN) google.script.run.sairGestor(TOKEN); mostraLogin(); }
 function atualizar() { chama('carregarGestao', [TOKEN], recebe); }
 setInterval(() => { if (TOKEN && !document.hidden) atualizar(); }, 5 * 60 * 1000);
+/* mantém a sessão ao recarregar (F5) na mesma aba; fechar a aba apaga */
+(function restaura() {
+  let t = null; try { t = sessionStorage.getItem('gesTok'); } catch (e) {}
+  if (!t) return;
+  $('#lerro').textContent = 'Retomando a sessão…';
+  google.script.run.withSuccessHandler(d => { TOKEN = t; $('#lerro').textContent = ''; recebe(d);
+      $('#telaLogin').style.display = 'none'; $('#telaApp').style.display = 'flex'; })
+    .withFailureHandler(() => { guardaTok(null); $('#lerro').textContent = ''; })
+    .carregarGestao(t);
+})();
 
 document.querySelectorAll('#abas button').forEach(b => b.onclick = () => {
   document.querySelectorAll('#abas button').forEach(x => x.classList.remove('on'));

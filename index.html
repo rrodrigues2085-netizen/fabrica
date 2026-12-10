@@ -191,6 +191,7 @@ if (!(window.google && google.script && google.script.run)) (function () {
 
   function logout(msg){
     if (token) google.script.run.sair(token);
+    guarda(null);
     token = null; P = null; sel = null; clearTimeout(timer);
     $('app').hidden = true; $('hdr').hidden = true; $('login').hidden = false;
     $('lPass').value = ''; $('lErr').textContent = msg || ''; $('lUser').focus();
@@ -199,13 +200,27 @@ if (!(window.google && google.script && google.script.run)) (function () {
   $('fLogin').addEventListener('submit', function(e){
     e.preventDefault(); $('lBtn').disabled = true; $('lErr').textContent = '';
     call('login', [$('lUser').value, $('lPass').value], function(res){
-      $('lBtn').disabled = false; token = res.token; $('lPass').value = '';
+      $('lBtn').disabled = false; token = res.token; guarda(token); $('lPass').value = '';
       $('login').hidden = true; $('app').hidden = false; $('hdr').hidden = false;
       mexeu(); render(res.painel);
     }, $('lErr'));
     setTimeout(function(){ $('lBtn').disabled = false; }, 1500);
   });
   $('btnSair').addEventListener('click', function(){ logout(''); });
+
+  // mantém a sessão ao recarregar (F5) na mesma aba; fechar a aba apaga
+  function guarda(t){ try { if (t) sessionStorage.setItem('apTok', t); else sessionStorage.removeItem('apTok'); } catch (e) {} }
+  (function restaura(){
+    var t = null; try { t = sessionStorage.getItem('apTok'); } catch (e) {}
+    if (!t) return;
+    var d = new Date(), hoje = ('0'+d.getDate()).slice(-2) + '/' + ('0'+(d.getMonth()+1)).slice(-2) + '/' + d.getFullYear();
+    token = t; $('lErr').className = 'hint'; $('lErr').textContent = 'Retomando a sessão…';
+    google.script.run.withSuccessHandler(function(p){
+      $('lErr').textContent = ''; $('login').hidden = true; $('app').hidden = false; $('hdr').hidden = false;
+      mexeu(); render(p);
+    }).withFailureHandler(function(){ token = null; guarda(null); $('lErr').className = 'err'; $('lErr').textContent = ''; })
+      .carregar(t, hoje);
+  })();
 
   $('dia').addEventListener('change', function(){
     call('carregar', [token, $('dia').value], render, $('msg'));
