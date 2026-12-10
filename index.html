@@ -156,7 +156,10 @@ if (!(window.google && google.script && google.script.run)) (function () {
           <div class="radios"><label><input type="radio" name="tipo" value="Produtiva" checked> Produtiva</label>
           <label><input type="radio" name="tipo" value="Retrabalho"> Retrabalho</label></div></div>
         <label class="w2" id="motBox" hidden>Motivo<select id="mot"></select></label>
-        <label id="pctBox">% concluído da tarefa<input id="pct" type="number" min="0" max="100" step="5" value="0"></label>
+        <div class="w2" id="finBox"><label>Finalizou a tarefa?</label>
+          <div class="radios"><label><input type="radio" name="fin" value="NAO" checked> Não, continua</label>
+          <label><input type="radio" name="fin" value="SIM"> Sim, tarefa finalizada</label></div></div>
+        <label id="pctBox">% concluído da tarefa<input id="pct" type="number" min="0" max="99" step="1" value="0"><span class="hint" id="pctHint"></span></label>
         <label class="w4"><span id="obsLab">Observação</span><textarea id="obs" rows="2" maxlength="500"></textarea></label>
         <div class="w4"><button type="submit" id="btnSalvar" disabled>Salvar apontamento</button> <span id="msg"></span></div>
       </form>
@@ -252,7 +255,7 @@ if (!(window.google && google.script && google.script.run)) (function () {
       var r = t.previstas ? t.realizadas/t.previstas : 0;
       return '<button type="button" class="card'+(sel===t.id?' sel':'')+'" data-id="'+esc(t.id)+'"><b>'+esc(t.id)+' · '+esc(t.descricao)+'</b>'+
         '<div class="m">'+esc(t.projeto)+' – '+esc(t.projetoNome)+' · '+esc(t.atividade)+' '+esc(t.atividadeNome)+'</div>'+
-        '<div class="m"><span class="'+(r>1?'al':'')+'">'+f1(t.realizadas)+' de '+f1(t.previstas)+' h usadas</span> · prazo '+esc(t.prazo)+' · '+esc(t.status)+'</div>'+
+        '<div class="m"><span class="'+(r>1?'al':'')+'">'+f1(t.realizadas)+' de '+f1(t.previstas)+' h usadas</span> · <b>'+(t.pctAtual||0)+'% concluído</b> · prazo '+esc(t.prazo)+' · '+esc(t.status)+'</div>'+
         '<div class="pb"><i class="'+(r>1?'over':'')+'" style="width:'+Math.min(100,r*100)+'%"></i></div></button>';
     }).join('');
     if (p.projetos && p.projetos.length) {
@@ -292,7 +295,17 @@ if (!(window.google && google.script && google.script.run)) (function () {
     var avu = !!P && sel === AV;
     $('selTit').textContent = tar ? (tar.id + ' · ' + tar.descricao) : ind ? (ind.id + ' · ' + ind.nome) : avu ? 'Outra atividade em projeto (não planejada)' : 'Selecione uma tarefa à esquerda';
     $('btnSalvar').disabled = !(tar || ind || avu);
-    $('tipoBox').hidden = !!ind; $('pctBox').hidden = !!ind || avu;
+    $('tipoBox').hidden = !!ind; $('pctBox').hidden = !!ind || avu; $('finBox').hidden = !tar;
+    if (tar && $('pct').getAttribute('data-t') !== tar.id) {   // nova tarefa escolhida: parte do último % lançado
+      $('pct').setAttribute('data-t', tar.id); $('pct').value = tar.pctAtual || 0;
+      document.querySelector('input[name=fin][value=NAO]').checked = true;
+    }
+    var fin = !!tar && document.querySelector('input[name=fin]:checked').value === 'SIM';
+    if (tar) {
+      $('pct').min = Math.min(tar.pctAtual || 0, 99); $('pct').disabled = fin;
+      if (fin) $('pct').value = 100; else if (Number($('pct').value) >= 100) $('pct').value = Math.min(tar.pctAtual || 0, 99);
+      $('pctHint').textContent = fin ? 'Tarefa será concluída e sai da sua lista.' : 'Último lançado: ' + (tar.pctAtual || 0) + '% (não pode diminuir)';
+    }
     $('prjBox').hidden = !avu; $('atvBox').hidden = !avu;
     $('obsLab').textContent = avu ? 'O que foi feito (obrigatório)' : 'Observação';
     var tipo = document.querySelector('input[name=tipo]:checked').value;
@@ -305,7 +318,7 @@ if (!(window.google && google.script && google.script.run)) (function () {
     Array.prototype.forEach.call(document.querySelectorAll('.card'), function(c){ c.classList.toggle('sel', c === b); });
     $('msg').textContent = ''; form();
   });
-  Array.prototype.forEach.call(document.querySelectorAll('input[name=tipo]'), function(r){ r.addEventListener('change', form); });
+  Array.prototype.forEach.call(document.querySelectorAll('input[name=tipo], input[name=fin]'), function(r){ r.addEventListener('change', form); });
   $('ini').addEventListener('input', function(){ delete $('ini').dataset.auto; });
 
   $('fAp').addEventListener('submit', function(e){
@@ -318,10 +331,19 @@ if (!(window.google && google.script && google.script.run)) (function () {
       if (!$('atv').value) { m.textContent = 'Escolha a atividade.'; return; }
       if ($('obs').value.trim().length < 5) { m.textContent = 'Descreva o que foi feito.'; return; }
     }
+    var tarS = P && P.tarefas.filter(function(t){ return t.id === sel; })[0];
+    var finS = !!tarS && document.querySelector('input[name=fin]:checked').value === 'SIM';
+    if (tarS && !finS) {
+      var pv = $('pct').value.trim(), pn = Number(pv);
+      if (pv === '' || !(pn >= 0)) { m.textContent = 'Informe o % concluído da tarefa.'; return; }
+      if (pn >= 100) { m.textContent = 'Para 100%, marque "Sim, tarefa finalizada".'; return; }
+      if (pn < (tarS.pctAtual || 0)) { m.textContent = 'O % não pode ser menor que o último lançado (' + tarS.pctAtual + '%).'; return; }
+    }
+    if (finS && !confirm('Confirma que a tarefa ' + sel + ' está FINALIZADA?\nEla será marcada como concluída e sairá da sua lista.')) return;
     $('btnSalvar').disabled = true;
     var reg = { data: $('dia').value, tarefa: sel, ini: ini, fim: fim, projeto: $('prj').value, atividade: $('atv').value,
       tipo: document.querySelector('input[name=tipo]:checked').value,
-      motivo: $('motBox').hidden ? '' : $('mot').value, pct: $('pct').value, obs: $('obs').value };
+      motivo: $('motBox').hidden ? '' : $('mot').value, pct: finS ? 100 : $('pct').value, finalizada: finS, obs: $('obs').value };
     call('salvar', [token, reg], function(p){
       m.className = 'ok'; m.textContent = 'Salvo: ' + (sel === AV ? 'não planejada em ' + $('prj').value : sel) + ', ' + ini + '–' + fim + '.';
       $('obs').value = ''; $('ini').value = fim; $('ini').dataset.auto = '1'; $('fim').value = '';
