@@ -74,6 +74,19 @@ if (!(window.google && google.script && google.script.run)) (function () {
   .btn.sec { background:#fff; color:var(--azul); }
   .btn.red { background:var(--late); border-color:var(--late); }
   .btn:disabled { opacity:.45; cursor:default; }
+  .btn.mini { font-size:12px; padding:3px 9px; }
+  #modal { position:fixed; inset:0; background:rgba(15,25,40,.45); z-index:60; display:flex; align-items:flex-start; justify-content:center; overflow:auto; padding:30px 12px; }
+  #modal .cx { background:#fff; border-radius:10px; width:100%; max-width:760px; padding:18px 20px; box-shadow:0 12px 40px rgba(0,0,0,.25); }
+  #modal h2 { margin:0 0 12px; font-size:17px; color:var(--azul); }
+  #modal .fg { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:10px 14px; }
+  #modal .fg .w2 { grid-column:1/-1; }
+  #modal label { display:flex; flex-direction:column; gap:4px; font-size:12px; font-weight:600; color:var(--cinza); }
+  #modal input, #modal select, #modal textarea { font:inherit; font-size:14px; font-weight:400; color:var(--txt); padding:7px 8px; border:1px solid var(--borda); border-radius:6px; background:#fff; }
+  #modal input:disabled { background:#f2f4f7; }
+  #modal h3 { font-size:13px; margin:16px 0 8px; color:var(--txt); border-top:1px solid var(--borda); padding-top:12px; }
+  #modal .rod { display:flex; gap:10px; justify-content:flex-end; align-items:center; margin-top:16px; flex-wrap:wrap; }
+  #modal .erro { color:var(--late); font-size:13px; margin-right:auto; }
+  #toast { position:fixed; bottom:18px; left:50%; transform:translateX(-50%); background:#1f2933; color:#fff; padding:10px 16px; border-radius:8px; z-index:70; font-size:14px; box-shadow:0 6px 20px rgba(0,0,0,.25); }
   .gantt { position:relative; }
   .g-row { display:flex; align-items:center; height:26px; border-bottom:1px solid #f0f2f5; font-size:12px; }
   .g-lab { width:280px; flex:none; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; padding-right:8px; }
@@ -925,10 +938,11 @@ function ganttProjetos() {
 }
 
 function telaProjetos() {
-  let h = ganttProjetos();
+  let h = (PODE() ? '<div style="margin-bottom:12px"><button class="btn" onclick="formProjeto()">+ Novo projeto</button></div>' : '') + ganttProjetos();
   D.projetos.forEach(p => {
     const sit = situacaoProj(p);
-    h += '<div class="card"><h2>' + esc(p.codigo) + ' – ' + esc(p.nome) + (p.cliente ? ' <span class="muted">(' + esc(p.cliente) + ')</span>' : '') + ' ' + tag(sit.k, sit.t) + '</h2>';
+    h += '<div class="card"><h2>' + esc(p.codigo) + ' – ' + esc(p.nome) + (p.cliente ? ' <span class="muted">(' + esc(p.cliente) + ')</span>' : '') + ' ' + tag(sit.k, sit.t) +
+      (PODE() ? ' <button class="btn sec mini" style="float:right" onclick="formProjeto(\'' + esc(p.codigo) + '\')">Editar</button>' : '') + '</h2>';
     if (sit.m.length) h += '<div style="font-size:12.5px;margin:-4px 0 6px">' + sit.m.map(z => '<span style="color:var(--' + (z.k === 'on' ? 'cinza' : z.k) + ');margin-right:14px">● ' + esc(z.t) + '</span>').join('') + '</div>';
     h += '<div class="pipe">';
     let achouFeito = false;
@@ -992,7 +1006,8 @@ function telaTarefas() {
     opt('fp', proj.map(p => [p,p]), 'Todos os projetos') +
     opt('fr', D.funcionarios.map(x => [x.usuario, x.nome]), 'Todos os responsáveis') +
     opt('fs', [['abertas','Em aberto'],['late','Atrasadas'],['block','Aguardando material'],['warn','Atenção'],['ok','Concluídas'],['todas','Todas']], 'Em aberto') +
-    opt('fv', [['lista','Lista'],['gantt','Linha do tempo']], 'Lista') + '</div>';
+    opt('fv', [['lista','Lista'],['gantt','Linha do tempo']], 'Lista') +
+    (PODE() ? '<button class="btn" style="margin-left:auto" onclick="formTarefa()">+ Nova tarefa</button>' : '') + '</div>';
   let ts = D.tarefas.filter(t => (!f.fp || t.projeto === f.fp) && (!f.fr || t.responsavel === f.fr));
   const st = f.fs || 'abertas';
   if (st === 'abertas') ts = ts.filter(t => t.aberta);
@@ -1002,15 +1017,111 @@ function telaTarefas() {
   if (f.fv === 'gantt') return h + gantt(ts) + '</div>';
   if (CEL()) return h + ts.map(t => '<div class="mc"><div class="top"><div><b>'+esc(t.id)+'</b> · '+esc(t.ativNome)+'<div class="muted">'+esc(t.descricao)+'</div></div>'+tag(t.farol.k, t.farol.t)+'</div>' +
     '<div class="meta"><span>👤 '+esc(nomeU(t.responsavel))+'</span><span>📅 '+esc(t.prazo)+(t.dias == null ? '' : ' ('+t.dias+' d)')+'</span><span>⏱ '+fh(t.realizadas,1)+' / '+fh(t.previstas)+' h</span><span>% concl. '+(t.pct == null ? '–' : t.pct+'%')+'</span></div>' +
-    barraConsumo(t.consumo)+'</div>').join('') + '</div>';
-  h += '<div class="tw"><table><tr><th>ID</th><th>Projeto</th><th>Atividade / descrição</th><th>Responsável</th><th>Prazo</th><th class="n">Dias</th><th class="n">Prev.</th><th class="n">Real.</th><th style="width:110px">Consumo</th><th class="n">% concl.</th><th>Situação</th></tr>';
+    barraConsumo(t.consumo)+(PODE() ? '<div style="text-align:right;margin-top:6px"><button class="btn sec mini" onclick="formTarefa(\''+esc(t.id)+'\')">Editar</button></div>' : '')+'</div>').join('') + '</div>';
+  h += '<div class="tw"><table><tr><th>ID</th><th>Projeto</th><th>Atividade / descrição</th><th>Responsável</th><th>Prazo</th><th class="n">Dias</th><th class="n">Prev.</th><th class="n">Real.</th><th style="width:110px">Consumo</th><th class="n">% concl.</th><th>Situação</th>'+(PODE() ? '<th></th>' : '')+'</tr>';
   ts.forEach(t => {
     h += '<tr><td><b>'+esc(t.id)+'</b></td><td>'+esc(t.projeto)+'</td><td>'+esc(t.ativNome)+'<div class="muted">'+esc(t.descricao)+'</div></td><td>'+esc(nomeU(t.responsavel))+
       '</td><td>'+esc(t.prazo)+'</td><td class="n">'+(t.dias == null ? '' : t.dias)+'</td><td class="n">'+fh(t.previstas)+'</td><td class="n">'+fh(t.realizadas,1)+
-      '</td><td>'+barraConsumo(t.consumo)+'</td><td class="n">'+(t.pct == null ? '–' : t.pct + '%')+'</td><td>'+tag(t.farol.k, t.farol.t)+'</td></tr>';
+      '</td><td>'+barraConsumo(t.consumo)+'</td><td class="n">'+(t.pct == null ? '–' : t.pct + '%')+'</td><td>'+tag(t.farol.k, t.farol.t)+'</td>'+
+      (PODE() ? '<td><button class="btn sec mini" onclick="formTarefa(\''+esc(t.id)+'\')">Editar</button></td>' : '')+'</tr>';
   });
   return h + '</table></div><div class="muted" style="margin-top:8px">% concluído = último valor informado pelo funcionário no apontamento. "Risco de estouro" = consumo de horas maior que o % concluído + ' + ALERTA_DESVIO_PCT + ' pontos.</div></div>';
 }
+
+/* ---------------- cadastro: projetos e tarefas (só perfil Gestor) ---------------- */
+function PODE() { return D && D.usuario && D.usuario.perfil === 'Gestor'; }
+function isoDe(br) { const d = pd(br); return d ? d.getFullYear() + '-' + ('0'+(d.getMonth()+1)).slice(-2) + '-' + ('0'+d.getDate()).slice(-2) : ''; }
+function toast(t) { let e = $('#toast'); if (!e) { e = document.createElement('div'); e.id = 'toast'; document.body.appendChild(e); } e.textContent = t; e.style.display = 'block'; clearTimeout(toast._t); toast._t = setTimeout(() => e.style.display = 'none', 4000); }
+function fechaModal() { const m = $('#modal'); if (m) m.remove(); }
+function abreModal(titulo, corpo, salvar) {
+  fechaModal();
+  const m = document.createElement('div'); m.id = 'modal';
+  m.innerHTML = '<div class="cx"><h2>' + esc(titulo) + '</h2>' + corpo + '<div class="rod"><span class="erro" id="mErro"></span>' +
+    '<button class="btn sec" type="button" onclick="fechaModal()">Cancelar</button><button class="btn" type="button" id="mSalvar">Salvar</button></div></div>';
+  document.body.appendChild(m);
+  m.addEventListener('mousedown', e => { if (e.target === m) fechaModal(); });
+  $('#mSalvar').onclick = salvar;
+  const f = m.querySelector('input:not([disabled]),select,textarea'); if (f) f.focus();
+}
+function campo(id, rot, tipo, val, extra) {
+  return '<label class="' + (extra && extra.w2 ? 'w2' : '') + '">' + esc(rot) + (tipo === 'area'
+    ? '<textarea id="m_' + id + '" rows="3" maxlength="2000">' + esc(val) + '</textarea>'
+    : '<input id="m_' + id + '" type="' + tipo + '" value="' + esc(val) + '"' + (extra && extra.attr ? ' ' + extra.attr : '') + '>') + '</label>';
+}
+function selecao(id, rot, ops, val, extra) {
+  return '<label class="' + (extra && extra.w2 ? 'w2' : '') + '">' + esc(rot) + '<select id="m_' + id + '"' + (extra && extra.attr ? ' ' + extra.attr : '') + '><option value="">— escolha —</option>' +
+    ops.map(o => '<option value="' + esc(o[0]) + '"' + (o[0] === val ? ' selected' : '') + '>' + esc(o[1]) + '</option>').join('') + '</select></label>';
+}
+function mv(id) { const e = $('#m_' + id); return e ? e.value : ''; }
+function gravaModal(fn, args, okMsg) {
+  const b = $('#mSalvar'); b.disabled = true; $('#mErro').textContent = '';
+  const run = google.script.run.withSuccessHandler(d => { fechaModal(); recebe(d); toast(okMsg(d)); })
+    .withFailureHandler(e => { b.disabled = false; const m = e && e.message || String(e);
+      if (m.indexOf('SESSAO_EXPIRADA') >= 0) { fechaModal(); alert('Sessão expirada. Entre novamente.'); return mostraLogin(); }
+      $('#mErro').textContent = m; });
+  run[fn].apply(run, [TOKEN].concat(args));
+}
+const DATAS_PROJ = [['aprovGerencia','Aprovação gerência'],['projetoConcluido','Projeto concluído'],['rmEmitida','RM emitida'],
+  ['rmGerente','RM aprov. Gerente (Roni)'],['rmDiretor','RM aprov. Diretor (Edson)'],['rmCeo','RM aprov. CEO'],
+  ['matEletrico','Material elétrico recebido'],['matMecanico','Material mecânico recebido']];
+function formProjeto(cod) {
+  const p = cod ? D.projetos.find(x => x.codigo === cod) : {};
+  if (!p) return;
+  let c = '<div class="fg">' +
+    campo('codigo', 'Código *', 'text', p.codigo || '', { attr: (cod ? 'disabled' : 'maxlength="20" placeholder="ex.: M5, LK30-1074" style="text-transform:uppercase"') }) +
+    campo('nome', 'Nome do projeto *', 'text', p.nome || '', { attr: 'maxlength="120"' }) +
+    campo('cliente', 'Cliente', 'text', p.cliente || '') +
+    campo('nCusto', 'Nº projeto (Custos)', 'text', p.nCusto || '') +
+    campo('os', 'O.S.', 'text', p.os || '') +
+    campo('cc', 'Centro de custo', 'text', p.cc || '') +
+    campo('entrega', 'Entrega prevista', 'date', isoDe(p.entrega)) +
+    campo('entregaReal', 'Entrega real', 'date', isoDe(p.entregaReal)) + '</div>' +
+    '<h3>Etapas (data em que cada uma foi concluída)</h3><div class="fg">' +
+    DATAS_PROJ.map(e => campo(e[0], e[1], 'date', isoDe(p[e[0]]))).join('') + '</div>' +
+    '<h3>Situação</h3><div class="fg">' + campo('obs', 'Situação / observação', 'area', p.obs || '', { w2: true }) + '</div>' +
+    '<div class="muted" style="margin-top:8px">Horas previstas, realizadas e saldo são calculados pelas tarefas e apontamentos. ' + (cod ? 'O código não pode ser alterado.' : '') + '</div>';
+  abreModal(cod ? 'Editar projeto ' + cod : 'Novo projeto', c, () => {
+    const o = {};
+    ['codigo','nome','cliente','nCusto','os','cc','entrega','entregaReal','obs'].concat(DATAS_PROJ.map(e => e[0])).forEach(k => o[k] = mv(k));
+    if (cod) o.codigo = cod;
+    o.codigo = String(o.codigo).trim().toUpperCase();
+    if (!o.codigo) return $('#mErro').textContent = 'Informe o código.';
+    if (!o.nome.trim()) return $('#mErro').textContent = 'Informe o nome do projeto.';
+    gravaModal('salvarProjeto', [o, cod || ''], () => 'Projeto ' + o.codigo + (cod ? ' atualizado.' : ' criado.'));
+  });
+}
+function formTarefa(id) {
+  const t = id ? D.tarefas.find(x => x.id === id) : { projeto: SEL.fp || '', responsavel: SEL.fr || '' };
+  if (!t) return;
+  const usada = id && D.apontamentos.some(a => a.tarefa === id);
+  const travar = usada ? 'disabled title="Já tem horas apontadas: não pode mudar"' : '';
+  const projs = D.projetos.map(p => [p.codigo, p.codigo + ' – ' + p.nome]);
+  const ativs = D.atividades.filter(a => a.tipo === 'Projeto').map(a => [a.codigo, a.codigo + ' – ' + a.nome]);
+  const resp = D.funcionarios.map(f => [f.usuario, f.nome + ' (' + f.setor + ')']);
+  if (id && t.responsavel && !resp.some(r => r[0] === t.responsavel)) resp.push([t.responsavel, t.responsavel + ' (inativo)']);
+  let c = '<div class="fg">' +
+    (id ? campo('id', 'ID', 'text', id, { attr: 'disabled' }) : '') +
+    selecao('projeto', 'Projeto *', projs, t.projeto, { attr: travar }) +
+    selecao('atividade', 'Atividade *', ativs, t.atividade, { attr: travar }) +
+    selecao('responsavel', 'Responsável *', resp, t.responsavel) +
+    campo('previstas', 'Horas previstas *', 'number', t.previstas || '', { attr: 'min="0.5" step="0.5"' }) +
+    campo('prazo', 'Prazo *', 'date', isoDe(t.prazo)) +
+    (id ? selecao('status', 'Status', [['Aberta','Aberta'],['Em andamento','Em andamento'],['Concluída','Concluída'],['Cancelada','Cancelada']], t.status) : '') +
+    campo('descricao', 'Descrição *', 'area', t.descricao || '', { w2: true }) + '</div>' +
+    '<div class="muted" style="margin-top:8px">' + (id ? (usada ? 'Esta tarefa já tem horas apontadas: projeto e atividade ficam travados. Para encerrar, use o status Concluída ou Cancelada.' : 'Para encerrar sem apagar o histórico, use o status Concluída ou Cancelada.')
+      : 'O ID (T-…) é gerado automaticamente. A liberação de material é calculada pelo projeto e pela atividade.') + '</div>';
+  abreModal(id ? 'Editar tarefa ' + id : 'Nova tarefa', c, () => {
+    const o = { projeto: mv('projeto'), atividade: mv('atividade'), responsavel: mv('responsavel'), previstas: mv('previstas'), prazo: mv('prazo'), descricao: mv('descricao').trim(), status: id ? mv('status') : 'Aberta' };
+    if (!o.projeto) return $('#mErro').textContent = 'Escolha o projeto.';
+    if (!o.atividade) return $('#mErro').textContent = 'Escolha a atividade.';
+    if (!o.responsavel) return $('#mErro').textContent = 'Escolha o responsável.';
+    if (!(Number(o.previstas) > 0)) return $('#mErro').textContent = 'Informe as horas previstas.';
+    if (!o.prazo) return $('#mErro').textContent = 'Informe o prazo.';
+    if (o.descricao.length < 5) return $('#mErro').textContent = 'Descreva a tarefa.';
+    gravaModal('salvarTarefa', [o, id || ''], d => 'Tarefa ' + (d.salvo || id) + (id ? ' atualizada.' : ' emitida para ' + nomeU(o.responsavel) + '.'));
+  });
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape') fechaModal(); });
 
 function gantt(ts) {
   ts = ts.filter(t => t.prazoD);
