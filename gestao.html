@@ -42,7 +42,7 @@ if (!(window.google && google.script && google.script.run)) (function () {
   .card h2 { font-size:15px; margin:0 0 10px; color:var(--azul); }
   .card h3 { font-size:13px; margin:12px 0 6px; }
   .grid > * { min-width:0; }
-  .duas { grid-template-columns: minmax(0,1fr) minmax(0,1fr); } @media (max-width: 900px) { .duas { grid-template-columns: minmax(0,1fr); } }
+  .duas { grid-template-columns: minmax(0,1fr) minmax(0,1fr); } .coluna { align-content:start; } .geral { align-items:start; } @media (max-width: 900px) { .duas { grid-template-columns: minmax(0,1fr); } }
   table { border-collapse:collapse; width:100%; font-size:13px; }
   th { text-align:left; background:var(--azul2); color:var(--azul); font-weight:600; padding:7px 8px; position:sticky; top:0; }
   td { padding:6px 8px; border-bottom:1px solid #eef0f3; vertical-align:top; }
@@ -441,7 +441,9 @@ function alertas() {
     if (!(ausHoje && !ausHoje.horas) && !D.tarefas.some(t => t.responsavel === f.usuario && t.aberta && t.liberada === 'SIM'))
       out.push({k:'on', t: f.nome + ' sem tarefa liberada', s: 'Só poderá apontar horas indiretas – emitir tarefa ou verificar material'});
   });
-  return out;
+  // ordem de criticidade: vermelho (atrasado) → roxo (bloqueado) → laranja (atenção) → azul (informativo)
+  const ORD = { late: 0, block: 1, warn: 2, on: 3 };
+  return out.map((a, i) => (a.i = i, a)).sort((a, b) => (ORD[a.k] - ORD[b.k]) || (a.i - b.i));
 }
 
 /* ---------------- telas ---------------- */
@@ -488,10 +490,18 @@ function telaGeral() {
     kpi('Apontamentos a aprovar', pend.length, fh(pend.reduce((s,a)=>s+a.horas,0),1) + ' h', pend.length ? 'warn' : '') +
     '</div>';
   const al = alertas();
-  h += '<div class="grid duas"><div class="card"><h2>Alertas (' + al.length + ')</h2>' +
-    (al.length ? al.map(a => '<div class="alerta"><span class="ic" style="background:var(--'+a.k+')"></span><div><div>'+esc(a.t)+'</div><div class="muted">'+esc(a.s)+'</div></div></div>').join('') : '<div class="muted">Nenhum alerta.</div>') + '</div>';
+  h += '<div class="grid duas geral"><div class="card"><h2>Alertas (' + al.length + ')</h2>' +
+    (al.length ? al.map(a => '<div class="alerta"><span class="ic" style="background:var(--'+a.k+')"></span><div><div>'+esc(a.t)+'</div><div class="muted">'+esc(a.s)+'</div></div></div>').join('') : '<div class="muted">Nenhum alerta.</div>') + '</div><div class="grid coluna">';
+  // projetos resumo + perdas
+  h += '<div class="card"><h2>Projetos – horas</h2><div class="tw"><table><tr><th>Projeto</th><th>Etapa atual</th><th class="n">Prev.</th><th class="n">Real.</th><th style="width:25%">Consumo</th></tr>';
+  D.projetos.filter(p => p.ativo).forEach(p => {
+    const c = p.previstas ? p.real / p.previstas : 0;
+    h += '<tr><td><b>'+esc(p.codigo)+'</b> '+esc(p.nome)+'</td><td>'+(p.etapaAtual != null ? tag(p.parado > ALERTA_ETAPA_DIAS ? 'late' : 'warn', ETAPAS[p.etapaAtual][1] + (p.parado != null ? ' · ' + p.parado + ' d' : '')) : tag('on','Execução'))+
+      '</td><td class="n">'+fh(p.previstas)+'</td><td class="n">'+fh(p.real,1)+'</td><td>'+barraConsumo(c)+'</td></tr>';
+  });
+  h += '</table></div></div>';
   // equipe hoje
-  h += '<div class="card"><h2>Equipe hoje – ' + D.hoje + '</h2><table><tr><th>Funcionário</th><th>Última atividade</th><th class="n">Hoje</th><th style="width:28%"></th></tr>';
+  h += '<div class="card"><h2>Equipe hoje – ' + D.hoje + '</h2><div class="tw"><table><tr><th>Funcionário</th><th>Última atividade</th><th class="n">Hoje</th><th style="width:28%"></th></tr>';
   D.funcionarios.forEach(f => {
     const hj = D.apontamentos.filter(a => a.usuario === f.usuario && +a.d === +D.hojeD && a.aprovacao !== 'Recusado').sort((a,b) => hm(b.fim) - hm(a.fim));
     const capH = capDia(f, D.hojeD), tot = hj.reduce((s,a)=>s+a.horas,0);
@@ -501,15 +511,7 @@ function telaGeral() {
         hj.filter(a=>a.tipo==='Produtiva').reduce((s,a)=>s+a.horas,0), hj.filter(a=>a.tipo==='Retrabalho').reduce((s,a)=>s+a.horas,0),
         hj.filter(a=>a.ind).reduce((s,a)=>s+a.horas,0), capH)+'</td></tr>';
   });
-  h += '</table><div class="leg"><span><i class="b-prod"></i>Produtiva</span><span><i class="b-retr"></i>Retrabalho</span><span><i class="b-ind"></i>Indireta</span></div></div></div>';
-  // projetos resumo + perdas
-  h += '<div class="grid duas"><div class="card"><h2>Projetos – horas</h2><table><tr><th>Projeto</th><th>Etapa atual</th><th class="n">Prev.</th><th class="n">Real.</th><th style="width:25%">Consumo</th></tr>';
-  D.projetos.filter(p => p.ativo).forEach(p => {
-    const c = p.previstas ? p.real / p.previstas : 0;
-    h += '<tr><td><b>'+esc(p.codigo)+'</b> '+esc(p.nome)+'</td><td>'+(p.etapaAtual != null ? tag(p.parado > ALERTA_ETAPA_DIAS ? 'late' : 'warn', ETAPAS[p.etapaAtual][1] + (p.parado != null ? ' · ' + p.parado + ' d' : '')) : tag('on','Execução'))+
-      '</td><td class="n">'+fh(p.previstas)+'</td><td class="n">'+fh(p.real,1)+'</td><td>'+barraConsumo(c)+'</td></tr>';
-  });
-  h += '</table></div>';
+  h += '</table></div><div class="leg"><span><i class="b-prod"></i>Produtiva</span><span><i class="b-retr"></i>Retrabalho</span><span><i class="b-ind"></i>Indireta</span></div></div>';
   const perdas = {};
   ap.filter(a => a.ind || a.tipo === 'Retrabalho').forEach(a => {
     const k = (a.aus ? 'Ausência – ' : '') + (a.motivo || (a.ind ? ((D.ativ[a.atividade]||{}).nome || a.atividade) : 'Retrabalho (sem motivo)'));
@@ -518,7 +520,7 @@ function telaGeral() {
   const pl = Object.entries(perdas).sort((a,b) => b[1] - a[1]), max = pl.length ? pl[0][1] : 1;
   h += '<div class="card"><h2>Horas não produtivas – ' + P.nome + '</h2>' + (pl.length ? '<table>' + pl.map(([k,v]) =>
     '<tr><td>'+esc(k)+'</td><td class="n">'+fh(v,1)+' h</td><td style="width:45%"><div class="bar"><span class="b-ind" style="width:'+(v/max*100).toFixed(0)+'%"></span></div></td></tr>').join('') + '</table>'
-    : '<div class="muted">Nenhuma hora indireta ou de retrabalho no período.</div>') + '</div></div>';
+    : '<div class="muted">Nenhuma hora indireta ou de retrabalho no período.</div>') + '</div></div></div>';
   return h;
 }
 

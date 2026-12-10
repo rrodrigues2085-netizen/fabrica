@@ -270,8 +270,8 @@ if (!(window.google && google.script && google.script.run)) (function () {
 
     // tabela do dia
     $('tab').innerHTML = p.dia.length ? p.dia.map(function(a){
-      var h = (min(a.fim)-min(a.ini))/60;
-      return '<tr><td>'+esc(a.ini)+'</td><td>'+esc(a.fim)+'</td><td class="n">'+f1(h)+'</td><td>'+esc(nomeTar(a))+'</td><td>'+esc(a.tipo)+'</td><td>'+esc([a.motivo,a.obs].filter(Boolean).join(' · '))+'</td>'+
+      var h = a.horas != null ? a.horas : (min(a.fim)-min(a.ini))/60;
+      return '<tr><td>'+esc(a.ini)+'</td><td>'+esc(a.fim)+'</td><td class="n">'+f1(h)+(a.almoco ? '<div class="hint" style="font-size:11px">−'+a.almoco+' min almoço</div>' : '')+'</td><td>'+esc(nomeTar(a))+'</td><td>'+esc(a.tipo)+'</td><td>'+esc([a.motivo,a.obs].filter(Boolean).join(' · '))+'</td>'+
         '<td>'+esc(a.aprovacao||'Pendente')+'</td><td>'+(a.aprovacao?'':'<button type="button" class="del" data-l="'+a.linha+'" data-r="'+esc(a.registro)+'">Excluir</button>')+'</td></tr>';
     }).join('') : '<tr><td colspan="8" class="hint">Nenhum apontamento neste dia.</td></tr>';
 
