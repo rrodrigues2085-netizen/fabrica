@@ -341,7 +341,7 @@ function contadores() {
   const bd = (t, n, w) => { const e = $('#bd-' + t); if (e) { e.textContent = n ? n : ''; e.className = 'bdg' + (w ? ' w' : ''); e.title = n ? n + ' ' + w : ''; } };
   const al = alertas();
   bd('geral', al.filter(a => a.k === 'late').length, '');
-  bd('projetos', D.projetos.filter(p => situacaoProj(p).k === 'late').length, '');
+  bd('projetos', D.projetos.filter(p => situacaoProj(p).k === 'late').length + (D.emailsCompras || []).filter(e => e.situacao === 'A vincular' || (e.tipo === 'Bloqueio' && e.situacao === 'Aberto')).length, '');
   bd('tarefas', D.tarefas.filter(t => t.farol.k === 'late').length, '');
   bd('apont', D.apontamentos.filter(a => !a.aprovacao).length, 'w');
 }
@@ -434,6 +434,10 @@ function alertas() {
     out.push({k:'late', t: 'Pedido atrasado: ' + p.fornecedor + ' PC ' + p.pc + ' (' + p.atraso + ' d)', s: p.projeto + ' · ' + p.descricao + ' · previsão ' + p.previsao}));
   D.pedidos.filter(p => p.status === 'Aguardando aprovação' && p.scD && dias(p.scD, D.hojeD) >= ALERTA_APROV_DIAS).forEach(p =>
     out.push({k:'block', t: p.projeto + ' – SC ' + p.sc + ' ' + p.fornecedor + ' aguardando aprovação há ' + dias(p.scD, D.hojeD) + ' dias', s: (p.aprovacao || '') + ' · orçado R$ ' + fh(p.orcado, 2)}));
+  (D.emailsCompras || []).filter(e => e.tipo === 'Bloqueio' && e.situacao === 'Aberto').forEach(e =>
+    out.push({k:'late', t: 'PC ' + e.pc + ' BLOQUEADO pelo fornecedor (' + e.fornecedor + ')', s: (e.detalhe || 'ver e-mail') + (e.pedido ? ' · ' + e.pedido : '') + ' · resolver em Projetos → Robô de Compras'}));
+  (D.emailsCompras || []).filter(e => e.situacao === 'A vincular').forEach(e =>
+    out.push({k:'warn', t: 'PC ' + e.pc + ' aprovado (' + e.fornecedor + ', R$ ' + fh(e.total, 2) + ') sem pedido vinculado', s: 'Projetos → Robô de Compras · ' + e.detalhe}));
   D.pedidos.filter(p => p.status === 'Entrega próxima').forEach(p =>
     out.push({k:'on', t: 'Entrega prevista ' + p.previsao + ': ' + p.fornecedor + ' PC ' + p.pc, s: p.projeto + ' · ' + p.descricao}));
   D.projetos.forEach(p => { const pa = p.avulsas.filter(a => !a.aprovacao); if (pa.length)
@@ -938,7 +942,7 @@ function ganttProjetos() {
 }
 
 function telaProjetos() {
-  let h = (PODE() ? '<div style="margin-bottom:12px"><button class="btn" onclick="formProjeto()">+ Novo projeto</button></div>' : '') + ganttProjetos();
+  let h = (PODE() ? '<div style="margin-bottom:12px"><button class="btn" onclick="formProjeto()">+ Novo projeto</button></div>' : '') + cardRobo() + ganttProjetos();
   D.projetos.forEach(p => {
     const sit = situacaoProj(p);
     h += '<div class="card"><h2>' + esc(p.codigo) + ' – ' + esc(p.nome) + (p.cliente ? ' <span class="muted">(' + esc(p.cliente) + ')</span>' : '') + ' ' + tag(sit.k, sit.t) +
@@ -1026,6 +1030,47 @@ function telaTarefas() {
       (PODE() ? '<td><button class="btn sec mini" onclick="formTarefa(\''+esc(t.id)+'\')">Editar</button></td>' : '')+'</tr>';
   });
   return h + '</table></div><div class="muted" style="margin-top:8px">% concluído = último valor informado pelo funcionário no apontamento. "Risco de estouro" = consumo de horas maior que o % concluído + ' + ALERTA_DESVIO_PCT + ' pontos.</div></div>';
+}
+
+/* ---------------- Robô de Compras (e-mails do workflow) ---------------- */
+function cardRobo() {
+  const E = D.emailsCompras || [];
+  const pend = E.filter(e => e.situacao === 'A vincular'), bloq = E.filter(e => e.tipo === 'Bloqueio' && e.situacao === 'Aberto');
+  const ult = E.filter(e => e.situacao === 'Vinculado').slice(-8).reverse();
+  let h = '<div class="card"><h2>Robô de Compras <span class="muted">(lê os e-mails "WORKFLOW – Pedido de compra … APROVADO" e de PC bloqueado)</span>' +
+    (PODE() ? ' <button class="btn sec mini" style="float:right" onclick="lerEmails()">Ler e-mails agora</button>' : '') + '</h2>';
+  if (!E.length) return h + '<div class="muted">Nenhum e-mail lido ainda. O robô é ativado pelo menu da planilha (Controle de Horas → Robô de Compras: ativar).</div></div>';
+  const livres = D.pedidos.filter(p => !p.pc && !p.entregue);
+  if (pend.length) {
+    h += '<h3>PCs aprovados sem pedido vinculado (' + pend.length + ')</h3><div class="tw"><table><tr><th>PC</th><th>Fornecedor</th><th class="n">Total</th><th>Entrega</th><th>Motivo</th><th>Vincular ao pedido</th></tr>' +
+      pend.map(e => '<tr><td><b>' + esc(e.pc) + '</b><div class="muted">' + esc(e.emissao) + '</div></td><td>' + esc(e.fornecedor) + (e.itens ? '<div class="muted" style="font-size:11.5px">' + esc(e.itens) + '</div>' : '') + '</td><td class="n">' + fh(e.total, 2) + '</td><td>' + esc(e.entrega) + '</td><td class="muted" style="font-size:12px;min-width:160px">' + esc(e.detalhe) + '</td><td style="white-space:nowrap">' +
+        (PODE() ? '<select id="vp_' + esc(e.pc) + '" style="max-width:190px"><option value="">— pedido —</option>' + livres.map(p => '<option value="' + esc(p.id) + '">' + esc(p.id + ' · ' + p.projeto + ' · ' + p.fornecedor + (p.orcado ? ' · R$ ' + fh(p.orcado, 2) : '')) + '</option>').join('') + '</select> ' +
+          '<button class="btn mini" onclick="vincular(\'' + esc(e.pc) + '\')">Vincular</button> <button class="btn sec mini" title="Não é de nenhum projeto controlado" onclick="ignorarEmail(\'' + esc(e.pc) + '\',\'PC aprovado\')">Ignorar</button>' : '–') +
+        '</td></tr>').join('') + '</table></div>';
+  }
+  if (bloq.length) {
+    h += '<h3>PCs bloqueados pelo fornecedor (' + bloq.length + ')</h3><div class="tw"><table><tr><th>PC</th><th>Recebido</th><th>De</th><th>Pedido</th><th>Divergência</th><th></th></tr>' +
+      bloq.map(e => '<tr><td><b>' + esc(e.pc) + '</b></td><td>' + esc(e.recebido) + '</td><td>' + esc(e.fornecedor) + '</td><td>' + esc(e.pedido || '–') + '</td><td>' + esc(e.detalhe || '–') + '</td><td>' +
+        (PODE() ? '<button class="btn sec mini" onclick="ignorarEmail(\'' + esc(e.pc) + '\',\'Bloqueio\')">Resolvido</button>' : '') + '</td></tr>').join('') + '</table></div>';
+  }
+  if (!pend.length && !bloq.length) h += '<div class="muted">Nada pendente: todos os PCs lidos estão vinculados.</div>';
+  if (ult.length) h += '<details style="margin-top:8px"><summary class="muted" style="cursor:pointer">Últimos vínculos automáticos (' + ult.length + ')</summary><div class="tw"><table><tr><th>PC</th><th>Fornecedor</th><th class="n">Total</th><th>Pedido</th><th>Como</th></tr>' +
+    ult.map(e => '<tr><td>' + esc(e.pc) + '</td><td>' + esc(e.fornecedor) + '</td><td class="n">' + fh(e.total, 2) + '</td><td>' + esc(e.pedido) + '</td><td class="muted">' + esc(e.detalhe) + '</td></tr>').join('') + '</table></div></details>';
+  return h + '</div>';
+}
+function lerEmails() {
+  chama('lerEmailsAgora', [TOKEN], d => { recebe(d); const r = d.robo || {};
+    toast(r.msg || (r.novos ? r.novos + ' e-mail(s) novo(s): ' + r.vinculados + ' vinculado(s), ' + r.aVincular + ' a vincular, ' + r.bloqueios + ' bloqueio(s).' : 'Nenhum e-mail novo.')); });
+}
+function vincular(pc) {
+  const sel = document.getElementById('vp_' + pc), id = sel && sel.value;
+  if (!id) return alert('Escolha o pedido para vincular o PC ' + pc + '.');
+  if (!confirm('Vincular o PC ' + pc + ' ao pedido ' + id + '?\nO PC, a data, o valor real e a previsão de entrega serão gravados na aba Pedidos.')) return;
+  chama('vincularPC', [TOKEN, pc, id], d => { recebe(d); toast('PC ' + pc + ' vinculado a ' + id + '.'); });
+}
+function ignorarEmail(pc, tipo) {
+  if (!confirm(tipo === 'Bloqueio' ? 'Marcar o bloqueio do PC ' + pc + ' como resolvido?' : 'Ignorar o PC ' + pc + '? Ele não pertence a nenhum pedido controlado.')) return;
+  chama('ignorarEmailCompra', [TOKEN, pc, tipo], d => { recebe(d); toast('PC ' + pc + ': ' + (tipo === 'Bloqueio' ? 'resolvido' : 'ignorado') + '.'); });
 }
 
 /* ---------------- cadastro: projetos e tarefas (só perfil Gestor) ---------------- */
