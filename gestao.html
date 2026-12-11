@@ -1054,6 +1054,10 @@ function cardRobo() {
         (PODE() ? '<button class="btn sec mini" onclick="ignorarEmail(\'' + esc(e.pc) + '\',\'Bloqueio\')">Resolvido</button>' : '') + '</td></tr>').join('') + '</table></div>';
   }
   if (!pend.length && !bloq.length) h += '<div class="muted">Nada pendente: todos os PCs lidos estão vinculados.</div>';
+  const sem = E.filter(e => e.situacao === 'Sem pedido').reverse();
+  if (sem.length) h += '<details style="margin-top:8px"><summary class="muted" style="cursor:pointer">PCs de outros fornecedores/serviços, sem pedido na aba Pedidos (' + sem.length + ') – não geram alerta</summary><div class="tw"><table><tr><th>PC</th><th>Fornecedor</th><th class="n">Total</th><th>Motivo</th><th></th></tr>' +
+    sem.map(e => '<tr><td>' + esc(e.pc) + '<div class="muted">' + esc(e.emissao) + '</div></td><td>' + esc(e.fornecedor) + (e.itens ? '<div class="muted" style="font-size:11.5px">' + esc(e.itens) + '</div>' : '') + '</td><td class="n">' + fh(e.total, 2) + '</td><td class="muted" style="font-size:12px">' + esc(e.detalhe) + '</td><td style="white-space:nowrap">' +
+      (PODE() ? '<select id="vp_' + esc(e.pc) + '" style="max-width:190px"><option value="">— pedido —</option>' + livres.map(p => '<option value="' + esc(p.id) + '">' + esc(p.id + ' · ' + p.projeto + ' · ' + p.fornecedor) + '</option>').join('') + '</select> <button class="btn mini" onclick="vincular(\'' + esc(e.pc) + '\')">Vincular</button>' : '') + '</td></tr>').join('') + '</table></div></details>';
   if (ult.length) h += '<details style="margin-top:8px"><summary class="muted" style="cursor:pointer">Últimos vínculos automáticos (' + ult.length + ')</summary><div class="tw"><table><tr><th>PC</th><th>Fornecedor</th><th class="n">Total</th><th>Pedido</th><th>Como</th></tr>' +
     ult.map(e => '<tr><td>' + esc(e.pc) + '</td><td>' + esc(e.fornecedor) + '</td><td class="n">' + fh(e.total, 2) + '</td><td>' + esc(e.pedido) + '</td><td class="muted">' + esc(e.detalhe) + '</td></tr>').join('') + '</table></div></details>';
   return h + '</div>';
