@@ -517,6 +517,15 @@ function telaGeral() {
       '</td><td class="n">'+fh(p.previstas)+'</td><td class="n">'+fh(p.real,1)+'</td><td>'+barraConsumo(c)+'</td></tr>';
   });
   h += '</table></div></div>';
+  // compras por projeto
+  const cp = D.projetos.filter(p => p.ativo).map(p => [p, comprasProj(p.codigo)]).filter(x => x[1].n);
+  if (cp.length) {
+    const T = cp.reduce((a, x) => { ['orcado','efetivo','orcFech','aComprar'].forEach(k => a[k] += x[1][k]); return a; }, {orcado:0, efetivo:0, orcFech:0, aComprar:0});
+    h += '<div class="card"><h2>Compras – orçado × efetivo</h2><div class="tw"><table><tr><th>Projeto</th><th class="n">Orçado total</th><th class="n">Efetivo (PCs)</th><th class="n">Dif. fechados</th><th class="n">A comprar</th></tr>' +
+      cp.map(([p, c]) => '<tr><td><b>' + esc(p.codigo) + '</b> <span class="muted">' + c.nFech + '/' + c.n + ' PC</span></td><td class="n">' + fh(c.orcado, 2) + '</td><td class="n">' + fh(c.efetivo, 2) + '</td><td class="n" style="color:var(--' + (c.dif > 0.005 ? 'late' : 'ok') + ')">' + fmtDif(c.dif, c.orcFech) + '</td><td class="n">' + fh(c.aComprar, 2) + '</td></tr>').join('') +
+      '<tr><td><b>Total</b></td><td class="n"><b>' + fh(T.orcado, 2) + '</b></td><td class="n"><b>' + fh(T.efetivo, 2) + '</b></td><td class="n"><b>' + fmtDif(T.efetivo - T.orcFech, T.orcFech) + '</b></td><td class="n"><b>' + fh(T.aComprar, 2) + '</b></td></tr></table></div>' +
+      '<div class="muted" style="font-size:11.5px;margin-top:4px">Efetivo = valor real dos PCs (aba Pedidos, col. M). Diferença compara só os itens que já têm PC.</div></div>';
+  }
   // equipe hoje
   h += '<div class="card"><h2>Equipe hoje – ' + D.hoje + '</h2><div class="tw"><table><tr><th>Funcionário</th><th>Última atividade</th><th class="n">Hoje</th><th style="width:28%"></th></tr>';
   D.funcionarios.forEach(f => {
@@ -979,7 +988,8 @@ function telaProjetos() {
     if (pp.length) {
       const orc = pp.reduce((s,x) => s + x.orcado, 0), real = pp.filter(x => x.valorPc).reduce((s,x) => s + x.valorPc, 0),
             orcComPc = pp.filter(x => x.valorPc).reduce((s,x) => s + x.orcado, 0);
-      h += '<h3>Pedidos de compra <span class="muted">(' + pp.length + ' · orçado R$ ' + fh(orc,2) + ' · com PC: real R$ ' + fh(real,2) + ' × orçado R$ ' + fh(orcComPc,2) + ')</span></h3>';
+      h += '<h3>Compras – orçado × efetivo</h3>' + kpisCompras(comprasProj(p.codigo));
+      h += '<h3>Pedidos de compra <span class="muted">(' + pp.length + ')</span></h3>';
       if (CEL()) h += pp.map(x => '<div class="mc"><div class="top"><div><b>'+esc(x.fornecedor)+'</b> · '+esc(x.material)+'<div class="muted">'+esc(x.descricao)+'</div></div>'+tag(x.k, x.status + (x.atraso ? ' ' + x.atraso + ' d' : ''))+'</div>' +
         '<div class="meta"><span>SC '+esc(x.sc||'–')+'</span><span>PC '+esc(x.pc||'–')+'</span><span>Orç. R$ '+fh(x.orcado,2)+'</span>'+(x.valorPc ? '<span>Real R$ '+fh(x.valorPc,2)+'</span>' : '')+(x.previsao ? '<span>Entrega '+esc(x.previsao)+'</span>' : '')+'</div></div>').join('');
       else h += '<table><tr><th>Fornecedor</th><th>Descrição</th><th>Material</th><th>SC</th><th>PC</th><th class="n">Orçado</th><th class="n">Real (PC)</th><th>Aprovação</th><th>Previsão</th><th>Situação</th></tr>' +
@@ -1030,6 +1040,30 @@ function telaTarefas() {
       (PODE() ? '<td><button class="btn sec mini" onclick="formTarefa(\''+esc(t.id)+'\')">Editar</button></td>' : '')+'</tr>';
   });
   return h + '</table></div><div class="muted" style="margin-top:8px">% concluído = último valor informado pelo funcionário no apontamento. "Risco de estouro" = consumo de horas maior que o % concluído + ' + ALERTA_DESVIO_PCT + ' pontos.</div></div>';
+}
+
+/* ---------------- Compras: orçado × efetivo (PC fechado) ---------------- */
+function comprasProj(cod) {
+  const pp = D.pedidos.filter(x => x.projeto === cod);
+  const fech = pp.filter(x => x.pc), aber = pp.filter(x => !x.pc);
+  const r = { n: pp.length, nFech: fech.length, nAber: aber.length,
+    orcado: pp.reduce((s,x) => s + x.orcado, 0),
+    efetivo: fech.reduce((s,x) => s + (x.valorPc || 0), 0),
+    orcFech: fech.reduce((s,x) => s + x.orcado, 0),
+    aComprar: aber.reduce((s,x) => s + x.orcado, 0),
+    semOrc: pp.filter(x => !x.orcado).length,
+    semValorPc: fech.filter(x => !x.valorPc).length };
+  r.dif = r.efetivo - r.orcFech;                 // diferença só dos itens já fechados (sem orçado = conta como 0 no orçado)
+  r.previsto = r.efetivo + r.aComprar;           // efetivo + o que falta comprar pelo orçado
+  return r;
+}
+function fmtDif(v, base) { if (!v) return 'R$ 0,00'; return (v > 0 ? '+' : '−') + 'R$ ' + fh(Math.abs(v), 2) + (base ? ' (' + (v > 0 ? '+' : '−') + Math.abs(v / base * 100).toFixed(1).replace('.', ',') + '%)' : ''); }
+function kpisCompras(c) {
+  return '<div class="grid kpis">' +
+    kpi('Orçado total (RM)', 'R$ ' + fh(c.orcado, 2), c.n + ' pedido(s)' + (c.semOrc ? ' · ' + c.semOrc + ' sem valor orçado' : '')) +
+    kpi('Efetivo – fechado por compras', 'R$ ' + fh(c.efetivo, 2), c.nFech + ' PC(s) · orçado desses itens R$ ' + fh(c.orcFech, 2) + (c.semValorPc ? ' · ' + c.semValorPc + ' PC sem valor' : '')) +
+    kpi('Diferença (fechado − orçado)', fmtDif(c.dif, c.orcFech), 'só dos itens com PC', c.dif > 0.005 ? 'warn' : 'ok') +
+    kpi('A comprar (orçado sem PC)', 'R$ ' + fh(c.aComprar, 2), c.nAber + ' pedido(s) · total previsto R$ ' + fh(c.previsto, 2), c.nAber ? '' : 'ok') + '</div>';
 }
 
 /* ---------------- Robô de Compras (e-mails do workflow) ---------------- */
