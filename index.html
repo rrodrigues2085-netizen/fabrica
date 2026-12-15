@@ -309,7 +309,8 @@ if (!(window.google && google.script && google.script.run)) (function () {
     $('prjBox').hidden = !avu; $('atvBox').hidden = !avu;
     $('obsLab').textContent = avu ? 'O que foi feito (obrigatório)' : 'Observação';
     var tipo = document.querySelector('input[name=tipo]:checked').value;
-    $('motBox').hidden = !((ind && ind.exigeMotivo) || ((tar || avu) && tipo === 'Retrabalho'));
+    var atvSel = avu && (P.ativProjeto || []).filter(function(x){ return x.id === $('atv').value; })[0];
+    $('motBox').hidden = !((ind && ind.exigeMotivo) || (tar && tar.exigeMotivo) || (atvSel && atvSel.exigeMotivo) || ((tar || avu) && tipo === 'Retrabalho'));
   }
 
   $('cards').addEventListener('click', function(e){
@@ -319,6 +320,7 @@ if (!(window.google && google.script && google.script.run)) (function () {
     $('msg').textContent = ''; form();
   });
   Array.prototype.forEach.call(document.querySelectorAll('input[name=tipo], input[name=fin]'), function(r){ r.addEventListener('change', form); });
+  $('atv').addEventListener('change', form);
   $('ini').addEventListener('input', function(){ delete $('ini').dataset.auto; });
 
   $('fAp').addEventListener('submit', function(e){
