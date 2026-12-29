@@ -278,6 +278,7 @@ let _larg = window.innerWidth; window.addEventListener('resize', () => { if ((wi
 const ETAPAS = [['aprovGerencia','Aprovação gerência'],['projetoConcluido','Projeto concluído'],['rmEmitida','RM emitida'],
   ['rmGerente','RM aprov. Gerente'],['rmDiretor','RM aprov. Diretor'],['rmCeo','RM aprov. CEO'],
   ['matEletrico','Material elétrico'],['matMecanico','Material mecânico']];
+const plK = k => 'pl' + k[0].toUpperCase() + k.slice(1);   // campo da data planejada da etapa
 
 /* ---------------- utilitários ---------------- */
 const $ = s => document.querySelector(s);
@@ -392,6 +393,12 @@ function recebe(d) {
     p.etapaAtual = ultimo + 1 < ETAPAS.length ? ultimo + 1 : null;
     p.desde = ultimo >= 0 ? pd(p[ETAPAS[ultimo][0]]) : null;
     p.parado = p.desde ? dias(p.desde, D.hojeD) : null;
+    // etapas pendentes com data planejada vencida = atraso; aprovação pulada (etapa posterior já feita) não conta
+    p.etLate = ETAPAS.map((e,i) => ({ i, nome: e[1], pl: pd(p[plK(e[0])]), feito: pd(p[e[0]]) }))
+      .filter(e => !e.feito && e.pl && e.pl < D.hojeD && (e.i > ultimo || e.i >= 6))
+      .map(e => Object.assign(e, { d: dias(e.pl, D.hojeD) }));
+    p.plAtual = p.etapaAtual != null ? pd(p[plK(ETAPAS[p.etapaAtual][0])]) : null;
+    p.semPlano = p.etapaAtual != null && !p.plAtual && p.parado > ALERTA_ETAPA_DIAS;
     p.ativo = ts.length === 0 || ts.some(t => t.aberta);
   });
   render();
@@ -426,8 +433,11 @@ function alertas() {
     out.push({k:'block', t: t.id + ' sem material e prazo em ' + t.dias + ' dias', s: t.descricao + ' · ' + nomeU(t.responsavel)}));
   D.tarefas.filter(t => t.farol.k === 'warn').forEach(t =>
     out.push({k:'warn', t: t.id + ' – ' + t.farol.t, s: t.descricao + ' · ' + nomeU(t.responsavel)}));
-  D.projetos.filter(p => p.ativo && p.etapaAtual != null && p.parado > ALERTA_ETAPA_DIAS).forEach(p =>
-    out.push({k:'late', t: p.codigo + ' parado há ' + p.parado + ' dias aguardando: ' + ETAPAS[p.etapaAtual][1], s: p.obs ? p.obs.slice(0, 180) + (p.obs.length > 180 ? '…' : '') : ''}));
+  const obsC = p => p.obs ? p.obs.slice(0, 180) + (p.obs.length > 180 ? '…' : '') : '';
+  D.projetos.filter(p => p.ativo).forEach(p => {
+    p.etLate.forEach(e => out.push({k:'late', t: p.codigo + ' – ' + e.nome + ': atraso de ' + e.d + ' d (planejado ' + fd(e.pl) + ')', s: obsC(p)}));
+    if (p.semPlano) out.push({k:'warn', t: p.codigo + ' aguardando ' + ETAPAS[p.etapaAtual][1] + ' há ' + p.parado + ' d, sem data planejada', s: 'Informar a data planejada em Projetos › Editar'});
+  });
   D.projetos.filter(p => p.ativo && p.previstas && Math.abs(p.planejadas - p.previstas) > 0.5).forEach(p =>
     out.push({k:'warn', t: p.codigo + ': horas detalhadas em tarefas (' + fh(p.planejadas) + ' h) diferentes do previsto no projeto (' + fh(p.previstas) + ' h)', s: 'Conferir aba Tarefas × Projetos'}));
   D.pedidos.filter(p => p.status === 'Atrasado').forEach(p =>
@@ -513,7 +523,7 @@ function telaGeral() {
   h += '<div class="card"><h2>Projetos – horas</h2><div class="tw"><table><tr><th>Projeto</th><th>Etapa atual</th><th class="n">Prev.</th><th class="n">Real.</th><th style="width:25%">Consumo</th></tr>';
   D.projetos.filter(p => p.ativo).forEach(p => {
     const c = p.previstas ? p.real / p.previstas : 0;
-    h += '<tr><td><b>'+esc(p.codigo)+'</b> '+esc(p.nome)+'</td><td>'+(p.etapaAtual != null ? tag(p.parado > ALERTA_ETAPA_DIAS ? 'late' : 'warn', ETAPAS[p.etapaAtual][1] + (p.parado != null ? ' · ' + p.parado + ' d' : '')) : tag('on','Execução'))+
+    h += '<tr><td><b>'+esc(p.codigo)+'</b> '+esc(p.nome)+'</td><td>'+(p.etapaAtual != null ? tag(p.etLate.length ? 'late' : p.semPlano ? 'warn' : 'on', ETAPAS[p.etapaAtual][1] + (p.plAtual ? ' · plan. ' + fd(p.plAtual).slice(0, 5) : p.parado != null ? ' · ' + p.parado + ' d' : '')) : tag('on','Execução'))+
       '</td><td class="n">'+fh(p.previstas)+'</td><td class="n">'+fh(p.real,1)+'</td><td>'+barraConsumo(c)+'</td></tr>';
   });
   h += '</table></div></div>';
@@ -633,7 +643,7 @@ function cardPrazos() {
     L.map(o => '<tr><td><b>' + esc(o.p.codigo) + '</b></td><td>' + fd(o.z.prev) + '<div class="muted">' + esc(o.z.prevFonte) + '</div></td><td>' + fd(o.z.real) + '<div class="muted">' + (o.z.proj ? 'projeção' : 'real') + '</div></td><td class="n">' +
       (o.z.atraso > 0 ? tag('late', '+' + o.z.atraso + ' d') : o.z.atraso < 0 ? tag('ok', o.z.atraso + ' d') : tag('ok', 'no prazo')) + '</td><td>' + (o.z.mot.length ? o.z.mot.map(esc).join('<br>') : '<span class="muted">–</span>') + '</td></tr>').join('') + '</table>' +
     '<div class="muted" style="margin-top:8px">Previsto = "Entrega prevista" (aba Projetos, coluna T) ou, se vazia, o último prazo das tarefas. Real = "Entrega real" (coluna U) quando preenchida. ' +
-    'Para projetos em andamento o término é PROJETADO somando ao previsto o maior atraso atual: dias que a etapa da esteira passou de ' + ALERTA_ETAPA_DIAS + ' d parada, dias de tarefa vencida, ou dias que uma tarefa sem material já deveria ter começado (os atrasos não são somados entre si, pois correm em paralelo). Projeção = recomendação de engenharia, não substitui o cronograma.</div></div>';
+    'Para projetos em andamento o término é PROJETADO somando ao previsto o maior atraso atual: dias que uma etapa passou da data planejada sem ser realizada, dias de tarefa vencida, ou dias que uma tarefa sem material já deveria ter começado (os atrasos não são somados entre si, pois correm em paralelo). Projeção = recomendação de engenharia, não substitui o cronograma.</div></div>';
   return h;
 }
 function telaCtrl() {
@@ -862,6 +872,7 @@ function inicioProj(p) {
   const ds = [p.aprovGerencia, p.projetoConcluido, p.rmEmitida, p.rmGerente, p.rmDiretor, p.rmCeo].map(pd)
     .concat(D.apontamentos.filter(a => a.projeto === p.codigo && a.d && a.aprovacao !== 'Recusado').map(a => a.d))
     .concat(p.tarefas.map(t => t.inicioD)).filter(Boolean);
+  if (!ds.length) ds.push(...ETAPAS.map(e => pd(p[plK(e[0])])).filter(Boolean));   // só planejado
   return ds.length ? new Date(Math.min(...ds)) : null;
 }
 function fimProj(p) { return pd(p.entrega) || p.termino || null; }
@@ -877,8 +888,7 @@ function prazoProj(p) {
   } else if (prev) {
     out.proj = true;
     const sl = [];
-    if (p.etapaAtual != null && p.parado > ALERTA_ETAPA_DIAS)
-      sl.push({ d: p.parado - ALERTA_ETAPA_DIAS, t: 'Etapa "' + ETAPAS[p.etapaAtual][1] + '" parada há ' + p.parado + ' d (' + (p.parado - ALERTA_ETAPA_DIAS) + ' d além dos ' + ALERTA_ETAPA_DIAS + ' d previstos por etapa)' });
+    p.etLate.forEach(e => sl.push({ d: e.d, t: 'Etapa "' + e.nome + '" planejada para ' + fd(e.pl) + ' e não realizada (' + e.d + ' d)' }));
     p.tarefas.filter(t => t.aberta && t.prazoD && t.prazoD < D.hojeD).forEach(t =>
       sl.push({ d: dias(t.prazoD, D.hojeD), t: t.id + ' vencida há ' + dias(t.prazoD, D.hojeD) + ' d' }));
     p.tarefas.filter(t => t.aberta && t.liberada !== 'SIM' && t.inicioD && t.inicioD < D.hojeD && !(t.prazoD < D.hojeD)).forEach(t =>
@@ -896,7 +906,8 @@ function situacaoProj(p) {
   if (p.tarefas.length && !p.ativo) return { k: 'ok', t: 'Concluído', m: [] };
   const m = [], fim = fimProj(p);
   if (fim && fim < D.hojeD) m.push({ k: 'late', t: 'Prazo final vencido em ' + fd(fim) });
-  if (p.etapaAtual != null && p.parado > ALERTA_ETAPA_DIAS) m.push({ k: 'late', t: 'Travado: aguardando ' + ETAPAS[p.etapaAtual][1] + ' há ' + p.parado + ' d' });
+  p.etLate.forEach(e => m.push({ k: 'late', t: e.nome + ': atraso de ' + e.d + ' d (planejado ' + fd(e.pl) + ')' }));
+  if (p.semPlano) m.push({ k: 'warn', t: 'Aguardando ' + ETAPAS[p.etapaAtual][1] + ' há ' + p.parado + ' d, sem data planejada' });
   const late = p.tarefas.filter(t => t.farol.k === 'late');
   if (late.length) m.push({ k: 'late', t: late.length + ' tarefa(s) atrasada(s) ou com horas estouradas' });
   if (p.previstas && p.real > p.previstas) m.push({ k: 'late', t: 'Horas do projeto estouradas (' + pc(p.real / p.previstas) + ')' });
@@ -904,7 +915,7 @@ function situacaoProj(p) {
   if (ped.length) m.push({ k: 'warn', t: ped.length + ' pedido(s) de compra atrasado(s)' });
   const semMat = p.tarefas.filter(t => t.aberta && t.liberada !== 'SIM' && t.dias != null && t.dias <= ALERTA_MATERIAL_DIAS);
   if (semMat.length) m.push({ k: 'warn', t: semMat.length + ' tarefa(s) sem material com prazo em até ' + ALERTA_MATERIAL_DIAS + ' d' });
-  if (p.etapaAtual != null && !(p.parado > ALERTA_ETAPA_DIAS)) m.push({ k: 'on', t: 'Aguardando ' + ETAPAS[p.etapaAtual][1] + (p.parado != null ? ' há ' + p.parado + ' d' : '') });
+  if (p.etapaAtual != null && !p.semPlano && !p.etLate.some(e => e.i === p.etapaAtual)) m.push({ k: 'on', t: 'Aguardando ' + ETAPAS[p.etapaAtual][1] + (p.plAtual ? ' (planejada ' + fd(p.plAtual) + ')' : p.parado != null ? ' há ' + p.parado + ' d' : '') });
   const k = m.some(x => x.k === 'late') ? 'late' : m.some(x => x.k === 'warn') ? 'warn' : 'on';
   return { k, t: { late: 'Atrasado / travado', warn: 'Atenção', on: 'Em dia' }[k], m };
 }
@@ -929,7 +940,7 @@ function ganttProjetos() {
     marcas += '<div class="g-mes" style="left:' + x(m) + '">' + ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'][m.getMonth()] + '/' + String(m.getFullYear()).slice(-2) + '</div>';
   const COR = { ok: 'var(--ok)', late: 'var(--late)', warn: 'var(--warn)', on: 'var(--azul)' };
   let h = '<div class="card"><h2>Linha do tempo dos projetos</h2>' +
-    '<div class="leg"><span><i style="background:var(--azul)"></i>Em dia</span><span><i style="background:var(--warn)"></i>Atenção (pedido atrasado, tarefa sem material)</span><span><i style="background:var(--late)"></i>Atrasado / travado (prazo vencido, etapa parada &gt; ' + ALERTA_ETAPA_DIAS + ' d, tarefa atrasada)</span><span><i style="background:var(--ok)"></i>Concluído</span><span><i style="background:repeating-linear-gradient(45deg,#9aa5b1 0 4px,#d5dae1 4px 8px)"></i>Sem data de término</span><span><i style="background:repeating-linear-gradient(45deg,var(--late) 0 3px,#f6c9c9 3px 6px)"></i>Atraso (término real/projetado além do previsto)</span><span>Parte escura = % das horas consumidas · linha vermelha = hoje</span></div>';
+    '<div class="leg"><span><i style="background:var(--azul)"></i>Em dia</span><span><i style="background:var(--warn)"></i>Atenção (pedido atrasado, tarefa sem material)</span><span><i style="background:var(--late)"></i>Atrasado / travado (prazo vencido, etapa além da data planejada, tarefa atrasada)</span><span><i style="background:var(--ok)"></i>Concluído</span><span><i style="background:repeating-linear-gradient(45deg,#9aa5b1 0 4px,#d5dae1 4px 8px)"></i>Sem data de término</span><span><i style="background:repeating-linear-gradient(45deg,var(--late) 0 3px,#f6c9c9 3px 6px)"></i>Atraso (término real/projetado além do previsto)</span><span>Parte escura = % das horas consumidas · linha vermelha = hoje</span></div>';
   h += '<div class="gantt"><div class="g-row" style="height:20px"><div class="g-lab"></div><div class="g-area">' + marcas + '</div></div>';
   L.forEach(o => {
     const p = o.p, cor = COR[o.sit.k];
@@ -964,10 +975,14 @@ function telaProjetos() {
       const dt = p[e[0]];
       let cls = '', sub = dt;
       if (dt) cls = 'feito';
-      else if (i === p.etapaAtual) { cls = 'atual' + (p.parado > ALERTA_ETAPA_DIAS ? ' parado' : ''); sub = 'aguardando' + (p.parado != null ? ' há ' + p.parado + ' d' : ''); }
+      else if (i === p.etapaAtual) { cls = 'atual'; sub = 'aguardando' + (p.parado != null ? ' há ' + p.parado + ' d' : ''); }
       else if (achouFeito !== false && i < achouFeito) { cls = 'ni'; sub = 'data não informada'; }
       else sub = '—';
-      h += '<div class="et '+cls+'"><b>'+esc(e[1])+'</b>'+esc(sub)+'</div>';
+      const pl = pd(p[plK(e[0])]), re = pd(dt), at = p.etLate.find(z => z.i === i);
+      if (at) { cls = 'atual parado'; sub = 'atraso de ' + at.d + ' d'; }
+      const dif = pl && re ? dias(pl, re) : null;
+      h += '<div class="et '+cls+'"><b>'+esc(e[1])+'</b>'+(re ? 'Real. ' : '')+esc(sub)+(dif > 0 ? ' <span style="color:var(--late)">(+'+dif+' d)</span>' : '')+
+        '<div class="muted" style="font-size:11px">Plan. '+(pl ? fd(pl) : '–')+'</div></div>';
     });
     const exec = p.tarefas.length ? p.concluidas + '/' + p.tarefas.length + ' tarefas' : 'sem tarefas';
     h += '<div class="et '+(p.tarefas.length && p.concluidas === p.tarefas.length ? 'feito' : (p.etapaAtual == null ? 'atual' : ''))+'"><b>Execução</b>'+exec+'</div></div>';
@@ -1159,17 +1174,19 @@ function formProjeto(cod) {
     campo('cc', 'Centro de custo', 'text', p.cc || '') +
     campo('entrega', 'Entrega prevista', 'date', isoDe(p.entrega)) +
     campo('entregaReal', 'Entrega real', 'date', isoDe(p.entregaReal)) + '</div>' +
-    '<h3>Etapas (data em que cada uma foi concluída)</h3><div class="fg">' +
-    DATAS_PROJ.map(e => campo(e[0], e[1], 'date', isoDe(p[e[0]]))).join('') + '</div>' +
+    '<h3>Etapas: planejado × realizado</h3><div class="muted" style="margin-bottom:6px">Planejado = quando a etapa deve acontecer. Realizado = preencha só depois que ela aconteceu.</div><div class="fg" style="grid-template-columns:1fr 1fr">' +
+    DATAS_PROJ.map(e => campo(plK(e[0]), e[1] + ' – planejado', 'date', isoDe(p[plK(e[0])])) + campo(e[0], e[1] + ' – realizado', 'date', isoDe(p[e[0]]))).join('') + '</div>' +
     '<h3>Situação</h3><div class="fg">' + campo('obs', 'Situação / observação', 'area', p.obs || '', { w2: true }) + '</div>' +
     '<div class="muted" style="margin-top:8px">Horas previstas, realizadas e saldo são calculados pelas tarefas e apontamentos. ' + (cod ? 'O código não pode ser alterado.' : '') + '</div>';
   abreModal(cod ? 'Editar projeto ' + cod : 'Novo projeto', c, () => {
     const o = {};
-    ['codigo','nome','cliente','nCusto','os','cc','entrega','entregaReal','obs'].concat(DATAS_PROJ.map(e => e[0])).forEach(k => o[k] = mv(k));
+    ['codigo','nome','cliente','nCusto','os','cc','entrega','entregaReal','obs'].concat(DATAS_PROJ.map(e => e[0]), DATAS_PROJ.map(e => plK(e[0]))).forEach(k => o[k] = mv(k));
     if (cod) o.codigo = cod;
     o.codigo = String(o.codigo).trim().toUpperCase();
     if (!o.codigo) return $('#mErro').textContent = 'Informe o código.';
     if (!o.nome.trim()) return $('#mErro').textContent = 'Informe o nome do projeto.';
+    const hj = isoDe(fd(D.hojeD)), fut = DATAS_PROJ.find(e => o[e[0]] > hj);
+    if (fut) return $('#mErro').textContent = fut[1] + ': data realizada no futuro. Use o campo "planejado".';
     gravaModal('salvarProjeto', [o, cod || ''], () => 'Projeto ' + o.codigo + (cod ? ' atualizado.' : ' criado.'));
   });
 }
