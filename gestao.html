@@ -399,7 +399,8 @@ function recebe(d) {
       .map(e => Object.assign(e, { d: dias(e.pl, D.hojeD) }));
     p.plAtual = p.etapaAtual != null ? pd(p[plK(ETAPAS[p.etapaAtual][0])]) : null;
     p.semPlano = p.etapaAtual != null && !p.plAtual && p.parado > ALERTA_ETAPA_DIAS;
-    p.ativo = ts.length === 0 || ts.some(t => t.aberta);
+    p.fin = !!pd(p.entregaReal);   // finalizado = Entrega real preenchida
+    p.ativo = !p.fin && (ts.length === 0 || ts.some(t => t.aberta));
   });
   render();
 }
@@ -903,7 +904,8 @@ function prazoProj(p) {
 }
 /* situação do projeto – mesma regra no Gantt, nos cartões da aba Projetos e nos alertas */
 function situacaoProj(p) {
-  if (p.tarefas.length && !p.ativo) return { k: 'ok', t: 'Concluído', m: [] };
+  if (p.fin) return { k: 'ok', t: 'Finalizado em ' + p.entregaReal, m: [] };
+  if (p.tarefas.length && !p.ativo) return { k: 'ok', t: 'Tarefas concluídas', m: [{ k: 'on', t: 'Todas as tarefas concluídas: usar "Finalizar" se já foi entregue' }] };
   const m = [], fim = fimProj(p);
   if (fim && fim < D.hojeD) m.push({ k: 'late', t: 'Prazo final vencido em ' + fd(fim) });
   p.etLate.forEach(e => m.push({ k: 'late', t: e.nome + ': atraso de ' + e.d + ' d (planejado ' + fd(e.pl) + ')' }));
@@ -920,7 +922,7 @@ function situacaoProj(p) {
   return { k, t: { late: 'Atrasado / travado', warn: 'Atenção', on: 'Em dia' }[k], m };
 }
 function ganttProjetos() {
-  const L = D.projetos.map(p => {
+  const L = D.projetos.filter(p => !p.fin).map(p => {
     const ini = inicioProj(p), fim = fimProj(p);
     return { p, ini, fim, semFim: !fim, sit: situacaoProj(p) };
   }).filter(x => x.ini || x.fim);
@@ -962,11 +964,20 @@ function ganttProjetos() {
 }
 
 function telaProjetos() {
-  let h = (PODE() ? '<div style="margin-bottom:12px"><button class="btn" onclick="formProjeto()">+ Novo projeto</button></div>' : '') + cardRobo() + ganttProjetos();
-  D.projetos.forEach(p => {
+  let h = (PODE() ? '<div style="margin-bottom:12px"><button class="btn" onclick="formProjeto()">+ Novo projeto</button></div>' : '');
+  const fin = SEL.pv === 'fin', nF = D.projetos.filter(p => p.fin).length, nA = D.projetos.length - nF;
+  const aba = (k, t, on) => '<button class="btn' + (on ? '' : ' sec') + '" onclick="SEL.pv=\'' + k + '\';render()">' + t + '</button> ';
+  h += '<div style="margin-bottom:12px">' + aba('ativos', 'Projetos ativos (' + nA + ')', !fin) + aba('fin', 'Projetos finalizados (' + nF + ')', fin) + '</div>';
+  h += fin ? tabFinalizados() : cardRobo() + ganttProjetos();
+  const lista = D.projetos.filter(p => p.fin === fin);
+  if (!lista.length) return h + (fin ? '' : '<div class="card">Nenhum projeto ativo.</div>');
+  if (fin) lista.sort((a, b) => pd(b.entregaReal) - pd(a.entregaReal));
+  lista.forEach(p => {
     const sit = situacaoProj(p);
+    if (fin) h += '<details style="margin-bottom:12px"><summary style="cursor:pointer;padding:6px 2px"><b>' + esc(p.codigo) + '</b> – ' + esc(p.nome) + ' <span class="muted">(ver detalhes)</span></summary>';
     h += '<div class="card"><h2>' + esc(p.codigo) + ' – ' + esc(p.nome) + (p.cliente ? ' <span class="muted">(' + esc(p.cliente) + ')</span>' : '') + ' ' + tag(sit.k, sit.t) +
-      (PODE() ? ' <button class="btn sec mini" style="float:right" onclick="formProjeto(\'' + esc(p.codigo) + '\')">Editar</button>' : '') + '</h2>';
+      (PODE() ? ' <button class="btn sec mini" style="float:right" onclick="formProjeto(\'' + esc(p.codigo) + '\')">Editar</button>' +
+        '<button class="btn sec mini" style="float:right;margin-right:6px" onclick="' + (p.fin ? 'reabreProjeto' : 'finalizaProjeto') + '(\'' + esc(p.codigo) + '\')">' + (p.fin ? 'Reabrir' : 'Finalizar') + '</button>' : '') + '</h2>';
     if (sit.m.length) h += '<div style="font-size:12.5px;margin:-4px 0 6px">' + sit.m.map(z => '<span style="color:var(--' + (z.k === 'on' ? 'cinza' : z.k) + ');margin-right:14px">● ' + esc(z.t) + '</span>').join('') + '</div>';
     h += '<div class="pipe">';
     let achouFeito = false;
@@ -1021,9 +1032,42 @@ function telaProjetos() {
         p.avulsas.slice().sort((a,b) => b.d - a.d).map(a => '<tr><td>'+esc(a.data)+'</td><td>'+esc(a.nome)+'</td><td>'+esc((D.ativ[a.atividade]||{}).nome||a.atividade)+'</td><td class="n">'+fh(a.horas,1)+'</td><td>'+esc(a.tipo)+'</td><td>'+esc([a.motivo, a.obs].filter(Boolean).join(' – '))+'</td><td>'+
           (a.aprovacao === 'Aprovado' ? tag('ok','Aprovado') : a.aprovacao === 'Recusado' ? tag('late','Recusado') : tag('warn','Pendente'))+'</td></tr>').join('') + '</table></div>';
     }
-    h += '</div>';
+    h += '</div>' + (fin ? '</details>' : '');
   });
-  return h || '<div class="card">Nenhum projeto cadastrado.</div>';
+  return h;
+}
+function tabFinalizados() {
+  const L = D.projetos.filter(p => p.fin).sort((a, b) => pd(b.entregaReal) - pd(a.entregaReal));
+  if (!L.length) return '<div class="card">Nenhum projeto finalizado. Para finalizar, use o botão "Finalizar" no projeto ativo.</div>';
+  return '<div class="card"><h2>Projetos finalizados</h2><div class="tw"><table><tr><th>Projeto</th><th>Entrega prevista</th><th>Entrega real</th><th>Prazo</th><th class="n">Horas prev.</th><th class="n">Horas real.</th><th class="n">Compras (PCs)</th></tr>' +
+    L.map(p => { const e = pd(p.entrega), d = e ? dias(e, pd(p.entregaReal)) : null, c = comprasProj(p.codigo);
+      return '<tr><td><b>' + esc(p.codigo) + '</b> ' + esc(p.nome) + '</td><td>' + esc(p.entrega || '–') + '</td><td>' + esc(p.entregaReal) + '</td><td>' +
+        (d == null ? '–' : d > 0 ? tag('late', '+' + d + ' d') : tag('ok', d < 0 ? d + ' d' : 'no prazo')) + '</td><td class="n">' + fh(p.previstas) + '</td><td class="n"' + (p.previstas && p.real > p.previstas ? ' style="color:var(--late)"' : '') + '>' + fh(p.real, 1) + '</td><td class="n">' + (c.efetivo ? 'R$ ' + fh(c.efetivo, 2) : '–') + '</td></tr>'; }).join('') + '</table></div></div>';
+}
+/* cadastro completo do projeto no formato do salvarProjeto (campo ausente seria apagado) */
+function objProj(p) {
+  const o = {};
+  ['codigo','nome','cliente','nCusto','os','cc','obs'].forEach(k => o[k] = p[k] || '');
+  ['entrega','entregaReal'].concat(DATAS_PROJ.map(e => e[0]), DATAS_PROJ.map(e => plK(e[0]))).forEach(k => o[k] = isoDe(p[k]));
+  return o;
+}
+function finalizaProjeto(cod) {
+  const p = D.projetos.find(x => x.codigo === cod); if (!p) return;
+  const ab = p.tarefas.filter(t => t.aberta), pe = D.pedidos.filter(x => x.projeto === cod && x.status !== 'Entregue');
+  const av = (ab.length ? '<div class="alerta"><span class="ic" style="background:var(--warn)"></span><div>' + ab.length + ' tarefa(s) ainda em aberto: ' + esc(ab.map(t => t.id).join(', ')) + '. Elas continuam aparecendo para os funcionários até serem concluídas ou canceladas.</div></div>' : '') +
+    (pe.length ? '<div class="alerta"><span class="ic" style="background:var(--warn)"></span><div>' + pe.length + ' pedido(s) de compra sem entrega registrada: ' + esc(pe.map(x => x.id).join(', ')) + '.</div></div>' : '');
+  abreModal('Finalizar projeto ' + cod, '<div class="fg">' + campo('entregaReal', 'Entrega real *', 'date', isoDe(fd(D.hojeD))) + '</div>' + av +
+    '<div class="muted" style="margin-top:8px">O projeto vai para "Projetos finalizados" e sai da lista de projetos do app de apontamento. Nada é apagado: dá para reabrir depois.</div>', () => {
+    const v = mv('entregaReal');
+    if (!v) return $('#mErro').textContent = 'Informe a data da entrega real.';
+    if (v > isoDe(fd(D.hojeD))) return $('#mErro').textContent = 'A entrega real não pode ser no futuro.';
+    gravaModal('salvarProjeto', [Object.assign(objProj(p), { entregaReal: v }), cod], () => 'Projeto ' + cod + ' finalizado.');
+  });
+}
+function reabreProjeto(cod) {
+  const p = D.projetos.find(x => x.codigo === cod); if (!p) return;
+  abreModal('Reabrir projeto ' + cod, '<div>A data de entrega real (' + esc(p.entregaReal) + ') será apagada e o projeto volta para "Projetos ativos".</div>', () =>
+    gravaModal('salvarProjeto', [Object.assign(objProj(p), { entregaReal: '' }), cod], () => 'Projeto ' + cod + ' reaberto.'));
 }
 
 function telaTarefas() {
@@ -1186,6 +1230,7 @@ function formProjeto(cod) {
     if (!o.codigo) return $('#mErro').textContent = 'Informe o código.';
     if (!o.nome.trim()) return $('#mErro').textContent = 'Informe o nome do projeto.';
     const hj = isoDe(fd(D.hojeD)), fut = DATAS_PROJ.find(e => o[e[0]] > hj);
+    if (o.entregaReal > hj) return $('#mErro').textContent = 'A entrega real não pode ser no futuro.';
     if (fut) return $('#mErro').textContent = fut[1] + ': data realizada no futuro. Use o campo "planejado".';
     gravaModal('salvarProjeto', [o, cod || ''], () => 'Projeto ' + o.codigo + (cod ? ' atualizado.' : ' criado.'));
   });
@@ -1195,7 +1240,7 @@ function formTarefa(id) {
   if (!t) return;
   const usada = id && D.apontamentos.some(a => a.tarefa === id);
   const travar = usada ? 'disabled title="Já tem horas apontadas: não pode mudar"' : '';
-  const projs = D.projetos.map(p => [p.codigo, p.codigo + ' – ' + p.nome]);
+  const projs = D.projetos.filter(p => !p.fin || p.codigo === t.projeto).map(p => [p.codigo, p.codigo + ' – ' + p.nome]);
   const ativs = D.atividades.filter(a => a.tipo === 'Projeto').map(a => [a.codigo, a.codigo + ' – ' + a.nome]);
   const resp = D.funcionarios.map(f => [f.usuario, f.nome + ' (' + f.setor + ')']);
   if (id && t.responsavel && !resp.some(r => r[0] === t.responsavel)) resp.push([t.responsavel, t.responsavel + ' (inativo)']);
